@@ -1,6 +1,12 @@
+<img src="./assets/brand/logo.png" alt="CampusPulse logo: navy open book with a map pin and amber pulse rings" width="96" height="96" />
+
 # CampusPulse
 
 CampusPulse is a modular, deployable smart-campus operations and academic planning web application built for the **"Build Smarter Ecosystems"** theme. It unifies **grievance triage**, **study & exam planning**, **75% attendance risk management**, **academic calendar clash & workload planning**, and **campus health analytics** in a zero-dependency web stack.
+
+### Logo
+
+The open book represents learning, the map pin marks the exact campus place that needs attention, and the concentric amber rings are the pulse of the system.
 
 ---
 
