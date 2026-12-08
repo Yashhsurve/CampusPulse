@@ -78,7 +78,7 @@ export function mountAttendanceModule(container, { announce }) {
 
       <div class="two-col-layout">
         <section class="panel" aria-labelledby="att-list-heading">
-          <h3 id="att-list-heading">Course Attendance Status (Riskiest First)</h3>
+          <h2 id="att-list-heading">Course Attendance Status (Riskiest First)</h2>
           ${summary.subjects.length === 0 ? `
             <div class="empty-state">
               <p class="small-text">No courses tracked yet. Add a course on the right to monitor your attendance buffer.</p>
@@ -91,7 +91,7 @@ export function mountAttendanceModule(container, { announce }) {
                     <div class="panel-row-between wrap-gap">
                       <div>
                         <span class="ticket-id">${escapeHtml(s.code)}</span>
-                        <h4 class="queue-title">${escapeHtml(s.name)}</h4>
+                        <h3 class="queue-title">${escapeHtml(s.name)}</h3>
                       </div>
                       <div class="badge-group">
                         <span class="badge badge-neutral">${s.attended} / ${s.conducted} (${s.currentPercent}%)</span>
@@ -111,15 +111,15 @@ export function mountAttendanceModule(container, { announce }) {
         </section>
 
         <section class="panel" aria-labelledby="att-add-heading">
-          <h3 id="att-add-heading">Add Course to Track</h3>
+          <h2 id="att-add-heading">Add Course to Track</h2>
           <form id="att-add-form" novalidate class="stack-form">
             <div class="field">
               <label for="att-code">Course Code <span class="required">*</span></label>
-              <input id="att-code" name="code" type="text" maxlength="16" required placeholder="CS308" />
+              <input id="att-code" name="code" type="text" maxlength="16" required ${formError ? 'aria-describedby="att-form-error"' : ''} placeholder="CS308" />
             </div>
             <div class="field">
               <label for="att-name">Course Name <span class="required">*</span></label>
-              <input id="att-name" name="name" type="text" maxlength="80" required placeholder="Machine Learning" />
+              <input id="att-name" name="name" type="text" maxlength="80" required ${formError ? 'aria-describedby="att-form-error"' : ''} placeholder="Machine Learning" />
             </div>
             <div class="inline-grid">
               <div class="field">
@@ -132,7 +132,7 @@ export function mountAttendanceModule(container, { announce }) {
               </div>
             </div>
             <div aria-live="assertive">
-              ${formError ? `<div class="alert-error" role="alert">${ICONS.critical}<span>${escapeHtml(formError)}</span></div>` : ''}
+              ${formError ? `<div id="att-form-error" class="alert-error" role="alert" tabindex="-1">${ICONS.critical}<span>${escapeHtml(formError)}</span></div>` : ''}
             </div>
             <div class="form-actions">
               <button type="submit" class="btn btn-primary">Add Course</button>

@@ -84,7 +84,7 @@ export function mountCalendarModule(container, { announce }) {
 
       ${clashes.length > 0 ? `
         <section class="panel panel-highlight mt-2" aria-labelledby="cal-clash-heading">
-          <h3 id="cal-clash-heading">Exam Clash Warnings (${clashes.length})</h3>
+          <h2 id="cal-clash-heading">Exam Clash Warnings (${clashes.length})</h2>
           <ul class="ticket-list">
             ${clashes.map((c) => `
               <li class="ticket-card urgency-bar-critical">
@@ -114,17 +114,19 @@ export function mountCalendarModule(container, { announce }) {
 
       <div class="two-col-layout mt-2">
         <section class="panel" aria-labelledby="cal-form-heading">
-          <h3 id="cal-form-heading">${editingEvent ? `Edit Event (${escapeHtml(editingEvent.subjectCode)})` : 'Add Exam or Deadline'}</h3>
+          <h2 id="cal-form-heading">${editingEvent ? `Edit Event (${escapeHtml(editingEvent.subjectCode)})` : 'Add Exam or Deadline'}</h2>
           <form id="cal-event-form" novalidate class="stack-form">
             <div class="inline-grid">
               <div class="field">
                 <label for="cal-code">Subject Code <span class="required">*</span></label>
                 <input id="cal-code" name="subjectCode" type="text" maxlength="16" required
+                  ${formError ? 'aria-describedby="cal-form-error"' : ''}
                   value="${escapeHtml(editingEvent ? editingEvent.subjectCode : '')}" placeholder="CS305" />
               </div>
               <div class="field">
                 <label for="cal-name">Subject Name <span class="required">*</span></label>
                 <input id="cal-name" name="subjectName" type="text" maxlength="80" required
+                  ${formError ? 'aria-describedby="cal-form-error"' : ''}
                   value="${escapeHtml(editingEvent ? editingEvent.subjectName : '')}" placeholder="Software Engineering" />
               </div>
             </div>
@@ -150,7 +152,7 @@ export function mountCalendarModule(container, { announce }) {
             </div>
 
             <div aria-live="assertive">
-              ${formError ? `<div class="alert-error" role="alert">${ICONS.alert}<span>${escapeHtml(formError)}</span></div>` : ''}
+              ${formError ? `<div id="cal-form-error" class="alert-error" role="alert" tabindex="-1">${ICONS.alert}<span>${escapeHtml(formError)}</span></div>` : ''}
             </div>
 
             <div class="form-actions">
@@ -159,7 +161,7 @@ export function mountCalendarModule(container, { announce }) {
             </div>
           </form>
 
-          <h4 class="section-subhead">Scheduled Events (${events.length})</h4>
+          <h3 class="section-subhead">Scheduled Events (${events.length})</h3>
           ${events.length === 0 ? `
             <div class="empty-state">
               <p class="small-text">No calendar events scheduled yet.</p>
@@ -206,7 +208,7 @@ export function mountCalendarModule(container, { announce }) {
 
         <section class="panel" aria-labelledby="cal-heat-heading">
           <div class="panel-row-between wrap-gap">
-            <h3 id="cal-heat-heading">21-Day Workload Heat Strip</h3>
+            <h2 id="cal-heat-heading">21-Day Workload Heat Strip</h2>
             <span class="small-text muted">Rolling 7-day score &gt; ${crunchThreshold} = Crunch</span>
           </div>
 

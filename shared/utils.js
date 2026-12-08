@@ -117,12 +117,3 @@ export function formatDateTime(isoString) {
     hour12: false
   });
 }
-
-/**
- * Create an accessible DOM element from an HTML string safely when needed.
- * All dynamic data interpolated into HTML MUST pass through escapeHtml().
- */
-export function setSafeHtml(container, html) {
-  if (!container) return;
-  container.innerHTML = html;
-}

@@ -6,6 +6,7 @@
  * Zero cross-module imports.
  */
 
+import { CALENDAR_CONFIG } from '../../../shared/config.js';
 import { addDaysIso, clamp, diffDaysIso, toIsoDate } from '../../../shared/utils.js';
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -25,7 +26,7 @@ export function isValidCalendarDate(isoDate) {
  * Deterministic workload weight: exam = 3, assignment = 1.
  */
 export function getEventWeight(type) {
-  return type === 'exam' ? 3 : 1;
+  return type === 'exam' ? CALENDAR_CONFIG.EXAM_WEIGHT : CALENDAR_CONFIG.ASSIGNMENT_WEIGHT;
 }
 
 /**

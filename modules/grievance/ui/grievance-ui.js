@@ -271,19 +271,20 @@ export function mountGrievanceModule(container, { announce }) {
 
       <div class="two-col-layout">
         <section class="panel" aria-labelledby="grievance-form-heading">
-          <h3 id="grievance-form-heading">Submit New Grievance</h3>
+          <h2 id="grievance-form-heading">Submit New Grievance</h2>
           <form id="grievance-form" novalidate class="stack-form">
             <div class="field">
               <label for="grv-title">Issue Title <span class="required">*</span></label>
               <input id="grv-title" name="title" type="text" maxlength="160" required
+                aria-describedby="grv-title-hint${formError ? ' grv-form-error' : ''}"
                 value="${escapeHtml(draftInput.title)}"
                 placeholder="e.g., Water cooler leaking on 2nd floor" />
-              <span class="field-hint">4 to 160 characters summarizing the issue</span>
+              <span id="grv-title-hint" class="field-hint">4 to 160 characters summarizing the issue</span>
             </div>
 
             <div class="field">
               <label for="grv-location">Campus Location <span class="required">*</span></label>
-              <select id="grv-location" name="location" required>
+              <select id="grv-location" name="location" required ${formError ? 'aria-describedby="grv-form-error"' : ''}>
                 <option value="">Select location...</option>
                 ${CAMPUS_LOCATIONS.map((loc) => `<option value="${escapeHtml(loc)}" ${draftInput.location === loc ? 'selected' : ''}>${escapeHtml(loc)}</option>`).join('')}
               </select>
@@ -298,9 +299,10 @@ export function mountGrievanceModule(container, { announce }) {
             <div class="field">
               <label for="grv-description">Description <span class="required">*</span></label>
               <textarea id="grv-description" name="description" rows="4" maxlength="1200" required
+                aria-describedby="grv-desc-hint grv-desc-count${formError ? ' grv-form-error' : ''}"
                 placeholder="Describe exact room/wing, since when it has been occurring, and any safety concern.">${escapeHtml(draftInput.description)}</textarea>
               <div class="field-hint-row">
-                <span class="field-hint">Minimum 10 characters</span>
+                <span id="grv-desc-hint" class="field-hint">Minimum 10 characters</span>
                 <span class="field-hint mono-ts" id="grv-desc-count">${draftInput.description.length} / 1200 characters</span>
               </div>
             </div>
@@ -310,7 +312,7 @@ export function mountGrievanceModule(container, { announce }) {
             </div>
 
             <div aria-live="assertive">
-              ${formError ? `<div class="alert-error" role="alert">${ICONS.alert}<span>${escapeHtml(formError)}</span></div>` : ''}
+              ${formError ? `<div id="grv-form-error" class="alert-error" role="alert" tabindex="-1">${ICONS.alert}<span>${escapeHtml(formError)}</span></div>` : ''}
             </div>
 
             <div class="form-actions">
@@ -324,7 +326,7 @@ export function mountGrievanceModule(container, { announce }) {
         <section class="panel" aria-labelledby="my-tickets-heading">
           ${filteredList !== null ? `
             <div class="panel-row-between wrap-gap">
-              <h3 id="my-tickets-heading">${escapeHtml(filteredHeading)}</h3>
+              <h2 id="my-tickets-heading">${escapeHtml(filteredHeading)}</h2>
               <button type="button" class="btn btn-ghost btn-sm" id="student-clear-kpi">Clear Filter</button>
             </div>
             ${filteredList.length === 0 ? `
@@ -339,7 +341,7 @@ export function mountGrievanceModule(container, { announce }) {
             `}
           ` : `
             <div class="panel-row-between">
-              <h3 id="my-tickets-heading">Your Submitted Tickets (${myTickets.length})</h3>
+              <h2 id="my-tickets-heading">Your Submitted Tickets (${myTickets.length})</h2>
             </div>
             ${myTickets.length === 0 ? `
               <div class="empty-state">
@@ -352,7 +354,7 @@ export function mountGrievanceModule(container, { announce }) {
               </ul>
             `}
 
-            <h4 class="section-subhead">Active Campus Tickets (Peer Visibility)</h4>
+            <h3 class="section-subhead">Active Campus Tickets (Peer Visibility)</h3>
             ${otherActive.length === 0 ? `
               <div class="empty-state">
                 ${ICONS.inbox}
@@ -469,7 +471,7 @@ export function mountGrievanceModule(container, { announce }) {
 
       <section class="panel mt-2" aria-labelledby="hotspot-heading">
         <div class="panel-row-between wrap-gap">
-          <h3 id="hotspot-heading">Repeat-Issue &amp; Hotspot Detection</h3>
+          <h2 id="hotspot-heading">Repeat-Issue &amp; Hotspot Detection</h2>
           <span class="small-text muted">Clusters with 2+ complaints at the same location &amp; category</span>
         </div>
         ${hotspots.length === 0 ? `
@@ -516,7 +518,7 @@ export function mountGrievanceModule(container, { announce }) {
 
       <section class="panel mt-2" aria-labelledby="queue-heading">
         <div class="panel-row-between wrap-gap">
-          <h3 id="queue-heading">Sorted Triage Queue (${filtered.length})</h3>
+          <h2 id="queue-heading">Sorted Triage Queue (${filtered.length})</h2>
           <div class="filter-bar">
             <label for="grv-filter-status" class="sr-only">Filter by status</label>
             <select id="grv-filter-status">
@@ -566,7 +568,7 @@ export function mountGrievanceModule(container, { announce }) {
             <div>
               <span class="ticket-id">${escapeHtml(t.id)}</span>
               <span class="mono-ts"> · ${escapeHtml(t.location)} · ${escapeHtml(formatDateTime(t.createdAt))}</span>
-              <h4 class="queue-title">${escapeHtml(t.title)}</h4>
+              <h3 class="queue-title">${escapeHtml(t.title)}</h3>
             </div>
             <div class="badge-group">
               ${renderPriorityBadge(t)}

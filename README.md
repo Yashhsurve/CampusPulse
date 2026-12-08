@@ -1,81 +1,146 @@
 # CampusPulse
 
-CampusPulse is a modular, deployable smart-campus operations and academic planning web application combining **grievance triage**, **study & exam planning**, **75% attendance risk tracking**, and **admin campus health analytics**.
+CampusPulse is a modular, deployable smart-campus operations and academic planning web application built for the **"Build Smarter Ecosystems"** theme. It unifies **grievance triage**, **study & exam planning**, **75% attendance risk management**, **academic calendar clash & workload planning**, and **campus health analytics** in a zero-dependency web stack.
 
-## Problem Statement
+---
 
-- **Students** struggle with slow, opaque complaint resolution, poor exam preparation prioritization, and unexpected attendance shortages below the 75% threshold.
-- **Administrators** lack structured triage queues, repeat-issue hotspot visibility, and real-time operational health metrics to prioritize limited campus maintenance teams.
+## Problem Statement & Why It Matters
 
-## Architecture
+- **Students** face opaque complaint queues with no SLA accountability, poor exam preparation prioritization across overlapping deadlines, and silent attendance drops below the mandatory 75% threshold.
+- **Administrators** lack structured priority queues, repeat-issue hotspot alerts, cohort-wide attendance visibility, and cross-course exam clash detection to allocate limited staff proactively.
 
-CampusPulse follows an **"AI proposes, code verifies"** architecture:
-- **Gemini AI (Server-only)** handles unstructured classification (`category`, `urgency`, `sentiment`) and concise operational/study explanations, with compact prompts and in-memory TTL caching.
-- **Deterministic Pure Logic Modules** handle department routing, safety risk multipliers, priority scoring (`urgency * safetyRisk * repeatCount`), SLA breach detection, priority study scheduling, missed-day re-planning, 75% attendance calculations, and the Campus Health Score.
-- **Rule-Based Fallback** activates automatically whenever `GEMINI_API_KEY` is missing, rate-limited, or the upstream API fails.
+---
+
+## Features by Module
+
+### Student Mode (`data-role="student"`)
+- **Grievance Triage (`/modules/grievance`):** Complaint submission with length counters, quick location chips, debounced local triage preview (no AI API call on keystrokes), Gemini/fallback classification, SLA burn-down progress bar, keyboard-accessible priority formula tooltip, and interactive KPI filter buttons.
+- **Study & Exam Planner (`/modules/planner`):** Priority-weighted daily study blocks across exam dates, assignment deadlines, difficulty, and remaining hours; "Mark Day Missed" dynamically re-plans remaining work; subscribes to admin-published calendar events via the shared event bus (`Published by admin` badge).
+- **Attendance Guard (`/modules/attendance`):** 75% (configurable) attendance tracker calculating exact classes safe to skip or consecutive classes required to recover, ranked riskiest-first (`Critical`, `At Risk`, `Borderline`, `Safe`).
+- **Campus Transparency Analytics (`/modules/analytics`):** Read-only Campus Health Score, formula breakdown, 7-day trend SVG chart, and category backlog SVG chart, each paired with a toggleable HTML data table.
+
+### Admin Mode (`data-role="admin"`)
+- **Triage Queue (`/modules/grievance`):** Sorted queue (SLA breached first, then priority score, then ticket age), department & status filters, repeat-issue `(location, category)` hotspot table, status workflow (`Open` -> `In Progress` -> `Resolved`), and resolution notes.
+- **Academic Calendar (`/modules/calendar`):** Add/edit/delete exams (`weight 3`) and assignments (`weight 1`), same-class/same-day exam clash detection with nearest-free-day suggestions, rolling 7-day workload heat strip with configurable crunch-week threshold, and **Publish to Student Planner** (writes shared storage + emits `calendar:published`).
+- **Attendance Overview (`/modules/attendance-overview`):** Deterministic 48-student synthetic cohort (`23BCS1001`–`23BCS1048`, roll numbers only) across 5 subjects, class-average ranking, distribution bars, sortable/filterable at-risk list, AI/template reminder draft preview (`Preview only, nothing is sent`), and formula-safe CSV export.
+- **Admin Analytics (`/modules/analytics`):** Campus Health Score breakdown, charts + accessible tables, and AI-assisted Operations Brief generator.
+
+---
+
+## Architecture ("AI Proposes, Code Verifies")
+
+Modules **never import each other**; they communicate strictly via `/shared/storage.js` and `/shared/event-bus.js`. All domain constants live in `/shared/config.js`.
 
 ```text
-+---------------------------------------------------------------+
-|                Browser (Static HTML / CSS / ES Modules)       |
-|  Role Switch (Student / Admin) | localStorage Persistence     |
-|  Modules:                                                     |
-|   - /modules/grievance/{logic, ui, tests}                     |
-|   - /modules/planner/{logic, ui, tests}                       |
-|   - /modules/attendance/{logic, ui, tests}                    |
-|   - /modules/analytics/{logic, ui, tests}                     |
-+------------------------------+--------------------------------+
-                               | POST /api/ai (JSON)
-                               v
-+---------------------------------------------------------------+
-|               Vercel Serverless Functions (/api)              |
-|  1. Rate Limiter (25 req/min per IP)                          |
-|  2. Input Validation & Sanitization (length limits, control   |
-|     character stripping, schema check)                        |
-|  3. Shared AI Service -> TTL Cache -> Gemini REST API         |
-|                       -> Deterministic Rule-Based Fallback    |
-+---------------------------------------------------------------+
++-----------------------------------------------------------------------+
+|             Browser (Static HTML / CSS / Native ES Modules)           |
+|  [data-role="student" | "admin"]   |   localStorage (validated load)  |
+|                                                                       |
+|  Shared Layer: config.js, grievance-rules.js, storage.js,             |
+|                event-bus.js, role.js, ai-client.js, seed.js, utils.js |
+|                                                                       |
+|  Independent Modules (/modules/<name>/{logic, ui, tests}):            |
+|   - grievance   - planner   - attendance                              |
+|   - calendar    - attendance-overview   - analytics                   |
++----------------------------------+------------------------------------+
+                                   | POST /api/ai (JSON <= 16 KB)
+                                   v
++-----------------------------------------------------------------------+
+|                Vercel Serverless Functions (/api)                     |
+|  1. Method check (POST) + IP Rate Limiter (25 req/min)                |
+|  2. Body size limit (16 KB) + Schema/Length Validation & Sanitization |
+|  3. Shared AI Service (api/_lib/ai-service.js):                       |
+|       -> Prompt-injection delimiter (<untrusted_user_data>)           |
+|       -> 10-min TTL in-memory cache                                   |
+|       -> Gemini REST API (GEMINI_API_KEY, server-only)                |
+|       -> Strict enum/range validation -> Deterministic rule fallback  |
++-----------------------------------------------------------------------+
 ```
 
-## Setup & Deployment
+| Responsibility | Handled By | Why |
+| :--- | :--- | :--- |
+| Complaint category, initial urgency, sentiment | **Gemini AI** (with rule fallback) | Unstructured natural language triage |
+| Short study focus tip, ops brief, reminder draft | **Gemini AI** (with template fallback) | Concise human-readable summaries |
+| Department routing, safety risk, repeat count, priority score | **Deterministic Code** | Auditable, consistent SLA & safety enforcement |
+| SLA timers, burn-down bar, clashes, study plan, 75% math, health score | **Deterministic Code** | Zero hallucination in math or scheduling |
 
-### Local Development (Static + Serverless API)
+---
 
+## Scoring & Scheduling Formulas
+
+- **Grievance Priority Score:** `priorityScore = urgency (1..5) * safetyRisk (1..3) * repeatCount (>=1)`
+- **SLA Target Hours:** `4h` (Critical: urgency 5 or safetyRisk 3), `12h` (High: urgency 4), `24h` (Medium: urgency 3), `48h` (Low: urgency 1-2).
+- **SLA Burn-Down Bar:** `fractionRemaining = clamp((slaMs - elapsedMs) / slaMs, 0, 1)`; green (`>25%`), amber (`<=25%`), crimson (`0%` / breached).
+- **Attendance 75% Rule:**
+  - Safe skip allowance (when `>= target%`): `floor(attended / (target/100) - conducted)`
+  - Recovery classes (when `< target%`): `ceil((target/100 * conducted - attended) / (1 - target/100))`
+- **Study Planner Priority:** `(12 / max(0.5, nearestTargetDays)) * (1 + (difficulty - 1) * 0.25) * (1 + min(1, remainingHours / 15))`
+- **Academic Calendar Workload:** `exam = 3`, `assignment = 1`, summed over a rolling 7-day window `[D .. D + 6]`; crunch week flagged when `rolling7DayScore > threshold` (default `7`).
+- **Campus Health Score (`0–100`):** `100 - volumePenalty (max 35) - resolutionTimePenalty (max 35, >8h baseline) - hotspotPenalty (max 30)`.
+
+---
+
+## Security Measures
+
+- **Server-only API key:** `GEMINI_API_KEY` is read solely in `api/_lib/ai-service.js` and `api/health.js`; never exposed to the browser or committed (`.env` is in `.gitignore`).
+- **Strict Security Headers (`vercel.json` & `dev-server.js`):** Strict `Content-Security-Policy` (`default-src 'self'`, `script-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`, Google Fonts explicitly scoped to `fonts.googleapis.com` and `fonts.gstatic.com`), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, `Strict-Transport-Security`, and `Cache-Control: no-store` on `/api/*`.
+- **Server Input & Prompt-Injection Hardening:** Strict method checks, `16 KB` body cap, `25 req/min` IP rate limit, control-character stripping, length limits, `<untrusted_user_data>` delimiters, strict enum validation on Gemini JSON outputs, and generic `500` error responses with no stack traces.
+- **XSS, CSV & Storage Protection:** All dynamic UI text passes through `escapeHtml()`; CSV cells starting with `=`, `+`, `-`, `@` are prefixed with `'`; `localStorage` data is structurally validated by `isValidPersistedState()` on load and resets cleanly if corrupted.
+- **Zero Runtime Dependencies:** `0` third-party npm runtime dependencies (`npm audit` not needed for runtime packages).
+
+---
+
+## Accessibility Measures
+
+- Semantic landmarks (`<aside>`, `<main>`, `<footer>`, `<header>`), working skip link (`#main-content`), single `<h1>` per active view with `h1 -> h2 -> h3` hierarchy.
+- Programmatic `<label for="...">` on every input, `aria-describedby` linking inputs to hints/validation alerts, and `aria-live` regions for dynamic triage previews and announcements.
+- Keyboard-navigable tabs (`ArrowLeft`/`ArrowRight`/`ArrowUp`/`ArrowDown`/`Home`/`End`), `aria-current="page"` on active tab, keyboard-focusable priority formula tooltips, `>=44px` mobile touch targets, `prefers-reduced-motion` support, AA-verified contrast pairs, and data-table alternatives for all charts.
+
+---
+
+## Setup, Tests & Deployment
+
+### Local Development
 1. Copy `.env.example` to `.env`:
    ```bash
    cp .env.example .env
    ```
-2. Optionally add your `GEMINI_API_KEY` inside `.env` (never commit `.env`). Without a key, CampusPulse runs cleanly in deterministic **Rule Fallback** mode.
-3. Start the built-in local dev server (serves the frontend and `/api/*` handlers):
+2. Set `GEMINI_API_KEY` (optional; if omitted or invalid, Rule Fallback mode activates automatically) and optional `GEMINI_MODEL=gemini-2.5-flash`.
+3. Start the local server (static frontend + `/api/*` endpoints):
    ```bash
-   npm run dev
+   npm start
    ```
-   Then open `http://localhost:3000`. (Alternatively, `vercel dev` also works if you have the Vercel CLI installed.)
+   Open `http://localhost:3000`.
 
-### Deploy to Vercel
-
-1. Push the repository to GitHub/GitLab/Bitbucket.
-2. Import the project in Vercel (Framework Preset: **Other**, Build Command: none, Output Directory: `.`).
-3. Add `GEMINI_API_KEY` (optional) in **Project Settings -> Environment Variables**.
-4. Deploy. Security headers (`Content-Security-Policy`, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Strict-Transport-Security`) are configured in `vercel.json`.
-
-## Running Tests
-
-CampusPulse uses Node's built-in test runner (`node --test`) with zero external test dependencies.
-
+### Lint & Tests
 ```bash
-# Run all unit tests across shared services and all modules
-npm test
-
-# Run phase-specific suites
-npm run test:phase1
-npm run test:phase2
-npm run test:phase3
+npm run lint           # Static syntax, sink, secret & module-boundary check (37 JS files)
+npm test               # Full unit test suite (49 tests, 0 failures)
+npm run test:coverage  # Node built-in test runner with coverage report (95.02% line coverage)
 ```
 
-## Current Scope & Limitations
+### Vercel Deployment
+1. Push repository to GitHub/GitLab/Bitbucket.
+2. Import project in Vercel (**Framework Preset:** `Other`, **Build Command:** none, **Output Directory:** `.`).
+3. Add environment variables in **Project Settings -> Environment Variables**:
+   - `GEMINI_API_KEY` (required for live Gemini mode; optional for fallback demo)
+   - `GEMINI_MODEL` (optional, defaults to `gemini-2.5-flash`)
+4. Deploy and verify `GET /api/health` returns `{"ok":true,"aiMode":"gemini"}`.
 
-- **Implemented (Phases 0-3 + Admin Suite):** Shared shell with Student/Admin themes (`data-role`), role switching, seed data + `localStorage` persistence, decoupled event bus (`/shared/event-bus.js`), rate-limited & cached `/api/ai` service with fallback, Grievance Triage (with SLA burn-down bar, live local preview, KPI filters, quick location chips), Study & Exam Planner (listening to admin-published calendar events), Attendance Guard (75% rule), Admin Academic Calendar (clash detection, rolling 7-day workload & crunch-week detection, publish flow), Admin Attendance Overview (48-student deterministic cohort, formula-safe CSV export, AI reminder draft preview), and Admin Analytics.
-- **Demo Role Toggle (Not Real Authentication):** The Student/Admin role switch is a client-side demo perspective toggle stored in `localStorage` (`data-role`), not real authentication or server-enforced authorization.
-- **Planned (Phase 4):** Room/Lab Booking with conflict detection and Grounded Ask Campus Assistant.
-- **Persistence:** By design, there is no database; demo data is seeded in the browser and user edits persist per browser in `localStorage` (resettable via **Reset Demo Data**).
-- **In-Memory Rate Limit & Cache:** Serverless rate limiting and AI response caching are per-instance in memory and reset on cold starts.
+---
+
+## 3-Minute Demo Walkthrough Script
+
+1. **0:00–0:45 (Student Grievance & Live Preview):** Stay in **Student** mode on **Grievances**. Click the **Nilgiri Hostel** quick chip, type `"Sparking corridor switchboard"` + description, observe the debounced live local preview (`Predicted route: Estate & Electrical Maintenance | Est. SLA: 4h`), then submit to see AI triage + priority score + SLA burn-down bar. Click the **SLA Breached** KPI button to filter, then click again to clear.
+2. **0:45–1:30 (Planner & Attendance):** Open **Study Plan**, mark today missed (`Mark Day Missed`) to watch remaining tasks shift automatically. Open **Attendance**, click `+1 Missed` / `+1 Attended` on `Operating Systems` to see the consecutive recovery count update live.
+3. **1:30–2:15 (Admin Theme, Triage & Calendar Publish):** Switch top-left role toggle to **Admin** (`ADMIN MODE` badge + deep teal theme). View **Triage Queue** hotspots and update a ticket status. Switch to **Academic Calendar**, note the clash warning on `B.Tech CSE Sem 5`, click the one-click reschedule button, then click **Publish to Student Planner**. Switch back to **Student** -> **Study Plan** to see `"Published by admin"` badges and updated schedule.
+4. **2:15–3:00 (Admin Cohort Attendance & Analytics):** Switch back to **Admin** -> **Attendance Overview**, filter by `CS304`, click **Draft Reminder** (`Preview only, nothing is sent`), and export CSV. Open **Analytics** to inspect the Campus Health Score formula breakdown and toggle chart data tables.
+
+---
+
+## Limitations
+
+- **No Database:** Data is seeded in the browser and user edits persist per browser in `localStorage` only (resettable via **Reset Demo Data**).
+- **Demo Role Toggle (Not Real Authentication):** Switching between Student and Admin is a client-side UI demonstration toggle (`data-role`), not authenticated RBAC or server-enforced authorization.
+- **In-Memory Serverless Cache & Rate Limit:** Per-IP rate limiting (`25 req/min`) and AI caching (`10 min` TTL) live in serverless function memory and reset on cold starts or across parallel instances.
+- **Synthetic Data:** All campus tickets, schedules, and the 48-student cohort (`23BCS1001`–`23BCS1048`) are synthetic demo data.

@@ -3,10 +3,12 @@
  * Keeps payloads strictly bounded and removes control characters.
  */
 
-export const MAX_TEXT_LENGTH = 1200;
-export const MAX_TITLE_LENGTH = 160;
-export const MAX_LOCATION_LENGTH = 120;
-export const MAX_CONTEXT_LENGTH = 2000;
+import { AI_LIMITS } from '../../shared/config.js';
+
+export const MAX_TEXT_LENGTH = AI_LIMITS.MAX_TEXT_LENGTH;
+export const MAX_TITLE_LENGTH = AI_LIMITS.MAX_TITLE_LENGTH;
+export const MAX_LOCATION_LENGTH = AI_LIMITS.MAX_LOCATION_LENGTH;
+export const MAX_CONTEXT_LENGTH = AI_LIMITS.MAX_CONTEXT_LENGTH;
 
 export const ALLOWED_TASKS = new Set([
   'grievance_triage',
@@ -16,14 +18,13 @@ export const ALLOWED_TASKS = new Set([
 ]);
 
 /**
- * Strip ASCII control characters (except newline/tab) and collapse whitespace.
+ * Strip ASCII control characters (except newline/tab) and enforce maxLength.
  * @param {unknown} value
  * @param {number} maxLength
  * @returns {string}
  */
 export function sanitizeText(value, maxLength = MAX_TEXT_LENGTH) {
   if (typeof value !== 'string') return '';
-  // Remove C0/C1 control characters while preserving normal newlines/tabs
   const cleaned = value
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/g, '')
     .replace(/\r\n?/g, '\n')
@@ -62,13 +63,7 @@ export function validateAiRequest(body) {
       return { ok: false, error: 'Complaint title or description is too short.' };
     }
 
-    return {
-      ok: true,
-      data: {
-        task,
-        payload: { title, description, location }
-      }
-    };
+    return { ok: true, data: { task, payload: { title, description, location } } };
   }
 
   if (task === 'study_tip' || task === 'analytics_summary') {
@@ -76,21 +71,14 @@ export function validateAiRequest(body) {
     if (!summary) {
       return { ok: false, error: 'Summary context is required.' };
     }
-    return {
-      ok: true,
-      data: { task, payload: { summary } }
-    };
+    return { ok: true, data: { task, payload: { summary } } };
   }
 
-  // campus_qa
   const question = sanitizeText(payload.question, 400);
   const context = sanitizeText(payload.context, MAX_CONTEXT_LENGTH);
   if (question.length < 3) {
     return { ok: false, error: 'Question must be at least 3 characters.' };
   }
 
-  return {
-    ok: true,
-    data: { task, payload: { question, context } }
-  };
+  return { ok: true, data: { task, payload: { question, context } } };
 }

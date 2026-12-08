@@ -18,7 +18,25 @@ function getStorageBackend() {
 }
 
 /**
- * Load persisted state or initialize from seed data.
+ * Strictly validate persisted localStorage state structure before trusting it.
+ * @param {unknown} state
+ * @returns {boolean}
+ */
+export function isValidPersistedState(state) {
+  if (!state || typeof state !== 'object' || Array.isArray(state)) return false;
+  if (state.version !== 1) return false;
+  if (!state.profile || typeof state.profile !== 'object') return false;
+  if (!Array.isArray(state.grievances)) return false;
+  if (!state.planner || !Array.isArray(state.planner.subjects)) return false;
+  if (!state.attendance || !Array.isArray(state.attendance.subjects)) return false;
+  if (!Array.isArray(state.attendanceCohort)) return false;
+  if (!Array.isArray(state.academicCalendar)) return false;
+  if (!Array.isArray(state.publishedCalendarEvents)) return false;
+  return true;
+}
+
+/**
+ * Load persisted state or initialize safely from seed data when missing/corrupt.
  * @param {number} [referenceNow]
  * @returns {object}
  */
@@ -29,14 +47,14 @@ export function loadState(referenceNow = Date.now()) {
       const raw = storage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === 'object' && parsed.version === 1) {
+        if (isValidPersistedState(parsed)) {
           return parsed;
         }
       }
     } catch {
-      // Corrupt state falls back cleanly to fresh seed data
+      // Corrupt JSON falls back cleanly to fresh seed data
     }
-  } else if (memoryFallback) {
+  } else if (memoryFallback && isValidPersistedState(memoryFallback)) {
     return structuredClone(memoryFallback);
   }
 
@@ -87,6 +105,7 @@ export function resetDemoData(referenceNow = Date.now()) {
   return fresh;
 }
 
+/** Clear Node in-memory storage fallback (used in unit tests). */
 export function clearMemoryFallbackForTests() {
   memoryFallback = null;
 }

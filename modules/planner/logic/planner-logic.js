@@ -59,22 +59,16 @@ export function validateSubjectInput({
 
 /**
  * Compute deterministic scheduling priority for a subject on a given date.
- * Returns 0 if no hours remain or all target dates have already passed.
  */
 export function computeSubjectPriority(subject, dayIso, remainingHours) {
   if (remainingHours <= 0) return 0;
 
   const examDays = diffDaysIso(dayIso, subject.examDate);
   const deadlineDays = subject.deadlineDate ? diffDaysIso(dayIso, subject.deadlineDate) : examDays;
-
-  // Exclude subjects whose exam has already passed (unless a later deadline remains)
-  if (examDays < 0 && deadlineDays < 0) {
-    return 0;
-  }
+  if (examDays < 0 && deadlineDays < 0) return 0;
 
   const validTargets = [examDays, deadlineDays].filter((d) => d >= 0);
-  const nearestDays = Math.min(...validTargets);
-  const effectiveDays = Math.max(0.5, nearestDays);
+  const effectiveDays = Math.max(0.5, Math.min(...validTargets));
 
   const urgencyWeight = 12 / effectiveDays;
   const difficultyWeight = 1 + (clamp(subject.difficulty, 1, 5) - 1) * 0.25;
@@ -83,10 +77,69 @@ export function computeSubjectPriority(subject, dayIso, remainingHours) {
   return Number((urgencyWeight * difficultyWeight * workloadWeight).toFixed(3));
 }
 
+function rankSubjectsForDay(subjects, remainingMap, date) {
+  return subjects
+    .map((subj) => {
+      const rem = remainingMap.get(subj.id) || 0;
+      return { subj, rem, priority: computeSubjectPriority(subj, date, rem) };
+    })
+    .filter((entry) => entry.priority > 0 && entry.rem > 0)
+    .sort((a, b) => {
+      if (b.priority !== a.priority) return b.priority - a.priority;
+      const examCmp = a.subj.examDate.localeCompare(b.subj.examDate);
+      return examCmp !== 0 ? examCmp : a.subj.code.localeCompare(b.subj.code);
+    });
+}
+
+function allocateDayBlocks(ranked, remainingMap, dailyHours) {
+  let capacity = dailyHours;
+  const blocks = [];
+  if (ranked.length === 0 || capacity <= 0) {
+    return { blocks, allocated: 0 };
+  }
+
+  const perSubjectCap =
+    ranked.length > 1 ? Math.max(1, Number((dailyHours * 0.6).toFixed(1))) : dailyHours;
+
+  const addAllocation = (subj, amount) => {
+    const existing = blocks.find((b) => b.subjectId === subj.id);
+    if (existing) {
+      existing.hours = Number((existing.hours + amount).toFixed(2));
+    } else {
+      const entry = ranked.find((r) => r.subj.id === subj.id);
+      blocks.push({
+        subjectId: subj.id,
+        code: subj.code,
+        name: subj.name,
+        hours: amount,
+        priority: entry ? entry.priority : 0,
+        examDate: subj.examDate
+      });
+    }
+    const rem = remainingMap.get(subj.id) || 0;
+    remainingMap.set(subj.id, Number((rem - amount).toFixed(2)));
+    capacity = Number((capacity - amount).toFixed(2));
+  };
+
+  for (const entry of ranked) {
+    if (capacity <= 0) break;
+    const rem = remainingMap.get(entry.subj.id) || 0;
+    const alloc = Number(Math.min(capacity, rem, perSubjectCap).toFixed(2));
+    if (alloc > 0) addAllocation(entry.subj, alloc);
+  }
+
+  for (const entry of ranked) {
+    if (capacity <= 0) break;
+    const rem = remainingMap.get(entry.subj.id) || 0;
+    const extra = Number(Math.min(capacity, rem).toFixed(2));
+    if (extra > 0) addAllocation(entry.subj, extra);
+  }
+
+  return { blocks, allocated: Number((dailyHours - capacity).toFixed(2)) };
+}
+
 /**
- * Generate a deterministic day-by-day study schedule.
- * Any date in `missedDates` yields 0 allocated hours so remaining work
- * automatically shifts into subsequent days.
+ * Generate a deterministic day-by-day study schedule with missed-day re-planning.
  */
 export function generateStudyPlan({
   subjects = [],
@@ -101,8 +154,7 @@ export function generateStudyPlan({
 
   const remainingMap = new Map();
   for (const s of subjects) {
-    const rem = Math.max(0, Number(((s.estimatedHours || 0) - (s.completedHours || 0)).toFixed(2)));
-    remainingMap.set(s.id, rem);
+    remainingMap.set(s.id, Math.max(0, Number(((s.estimatedHours || 0) - (s.completedHours || 0)).toFixed(2))));
   }
 
   const days = [];
@@ -113,92 +165,14 @@ export function generateStudyPlan({
     if (!date) continue;
 
     if (missedSet.has(date)) {
-      days.push({
-        date,
-        isMissed: true,
-        totalAllocatedHours: 0,
-        blocks: []
-      });
+      days.push({ date, isMissed: true, totalAllocatedHours: 0, blocks: [] });
       continue;
     }
 
-    let capacity = safeDailyHours;
-    const blocks = [];
-
-    // Rank active subjects for this specific day
-    const ranked = subjects
-      .map((subj) => {
-        const rem = remainingMap.get(subj.id) || 0;
-        return {
-          subj,
-          rem,
-          priority: computeSubjectPriority(subj, date, rem)
-        };
-      })
-      .filter((entry) => entry.priority > 0 && entry.rem > 0)
-      .sort((a, b) => {
-        if (b.priority !== a.priority) return b.priority - a.priority;
-        const examCmp = a.subj.examDate.localeCompare(b.subj.examDate);
-        if (examCmp !== 0) return examCmp;
-        return a.subj.code.localeCompare(b.subj.code);
-      });
-
-    if (ranked.length > 0 && capacity > 0) {
-      // First pass: cap each block to avoid single-subject starvation when multiple are active
-      const perSubjectCap = ranked.length > 1 ? Math.max(1, Number((safeDailyHours * 0.6).toFixed(1))) : safeDailyHours;
-
-      for (const entry of ranked) {
-        if (capacity <= 0) break;
-        const rem = remainingMap.get(entry.subj.id) || 0;
-        const alloc = Number(Math.min(capacity, rem, perSubjectCap).toFixed(2));
-        if (alloc > 0) {
-          blocks.push({
-            subjectId: entry.subj.id,
-            code: entry.subj.code,
-            name: entry.subj.name,
-            hours: alloc,
-            priority: entry.priority,
-            examDate: entry.subj.examDate
-          });
-          remainingMap.set(entry.subj.id, Number((rem - alloc).toFixed(2)));
-          capacity = Number((capacity - alloc).toFixed(2));
-          totalPlannedHours = Number((totalPlannedHours + alloc).toFixed(2));
-        }
-      }
-
-      // Second pass: if daily capacity remains, top up highest-priority incomplete subjects
-      if (capacity > 0) {
-        for (const entry of ranked) {
-          if (capacity <= 0) break;
-          const rem = remainingMap.get(entry.subj.id) || 0;
-          if (rem <= 0) continue;
-          const extra = Number(Math.min(capacity, rem).toFixed(2));
-          const existingBlock = blocks.find((b) => b.subjectId === entry.subj.id);
-          if (existingBlock) {
-            existingBlock.hours = Number((existingBlock.hours + extra).toFixed(2));
-          } else {
-            blocks.push({
-              subjectId: entry.subj.id,
-              code: entry.subj.code,
-              name: entry.subj.name,
-              hours: extra,
-              priority: entry.priority,
-              examDate: entry.subj.examDate
-            });
-          }
-          remainingMap.set(entry.subj.id, Number((rem - extra).toFixed(2)));
-          capacity = Number((capacity - extra).toFixed(2));
-          totalPlannedHours = Number((totalPlannedHours + extra).toFixed(2));
-        }
-      }
-    }
-
-    days.push({
-      date,
-      isMissed: false,
-      totalAllocatedHours: Number((safeDailyHours - capacity).toFixed(2)),
-      blocks
-    });
+    const ranked = rankSubjectsForDay(subjects, remainingMap, date);
+    const { blocks, allocated } = allocateDayBlocks(ranked, remainingMap, safeDailyHours);
+    totalPlannedHours = Number((totalPlannedHours + allocated).toFixed(2));
+    days.push({ date, isMissed: false, totalAllocatedHours: allocated, blocks });
   }
 
   const unscheduledHoursBySubject = subjects
@@ -214,12 +188,7 @@ export function generateStudyPlan({
     subjects.reduce((sum, s) => sum + Math.max(0, (s.estimatedHours || 0) - (s.completedHours || 0)), 0).toFixed(2)
   );
 
-  return {
-    days,
-    totalPlannedHours,
-    totalRemainingHours,
-    unscheduledHoursBySubject
-  };
+  return { days, totalPlannedHours, totalRemainingHours, unscheduledHoursBySubject };
 }
 
 /**
@@ -228,11 +197,8 @@ export function generateStudyPlan({
 export function toggleMissedDate(missedDates = [], dateIso) {
   if (!ISO_DATE_RE.test(dateIso)) return missedDates;
   const set = new Set(missedDates);
-  if (set.has(dateIso)) {
-    set.delete(dateIso);
-  } else {
-    set.add(dateIso);
-  }
+  if (set.has(dateIso)) set.delete(dateIso);
+  else set.add(dateIso);
   return Array.from(set).sort();
 }
 
@@ -248,8 +214,7 @@ export function logSubjectProgress(subjects = [], subjectId, deltaHours = 1) {
 }
 
 /**
- * Deterministically merge admin-published calendar events into student planner subjects
- * without losing student-entered subjects or completed hours.
+ * Deterministically merge admin-published calendar events into student planner subjects.
  */
 export function syncAdminPublishedEvents(subjects = [], publishedEvents = []) {
   const byCode = new Map();
@@ -257,12 +222,7 @@ export function syncAdminPublishedEvents(subjects = [], publishedEvents = []) {
     if (!ev || !ev.subjectCode || !ev.date) continue;
     const code = String(ev.subjectCode).trim().toUpperCase();
     if (!byCode.has(code)) {
-      byCode.set(code, {
-        code,
-        name: ev.subjectName || code,
-        examDate: '',
-        deadlineDate: ''
-      });
+      byCode.set(code, { code, name: ev.subjectName || code, examDate: '', deadlineDate: '' });
     }
     const entry = byCode.get(code);
     if (ev.type === 'exam') {
@@ -278,23 +238,18 @@ export function syncAdminPublishedEvents(subjects = [], publishedEvents = []) {
   for (const subj of subjects) {
     const code = String(subj.code || '').trim().toUpperCase();
     const adminInfo = byCode.get(code);
-    if (subj.isAdminOnly && !adminInfo) {
-      continue;
-    }
+    if (subj.isAdminOnly && !adminInfo) continue;
     seenCodes.add(code);
-    if (adminInfo) {
-      nextSubjects.push({
-        ...subj,
-        examDate: adminInfo.examDate || subj.examDate,
-        deadlineDate: adminInfo.deadlineDate || subj.deadlineDate,
-        publishedByAdmin: true
-      });
-    } else {
-      nextSubjects.push({
-        ...subj,
-        publishedByAdmin: false
-      });
-    }
+    nextSubjects.push(
+      adminInfo
+        ? {
+            ...subj,
+            examDate: adminInfo.examDate || subj.examDate,
+            deadlineDate: adminInfo.deadlineDate || subj.deadlineDate,
+            publishedByAdmin: true
+          }
+        : { ...subj, publishedByAdmin: false }
+    );
   }
 
   for (const [code, adminInfo] of byCode.entries()) {

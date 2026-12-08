@@ -120,7 +120,7 @@ export function mountAttendanceOverviewModule(container, { announce }) {
 
       <section class="panel" aria-labelledby="cohort-subjects-heading">
         <div class="panel-row-between wrap-gap">
-          <h3 id="cohort-subjects-heading">Subject Ranking &amp; Attendance Distribution (Lowest Average First)</h3>
+          <h2 id="cohort-subjects-heading">Subject Ranking &amp; Attendance Distribution (Lowest Average First)</h2>
           <span class="small-text muted">Ranked ascending by class average</span>
         </div>
         <div class="table-scroll">
@@ -156,7 +156,7 @@ export function mountAttendanceOverviewModule(container, { announce }) {
 
       <section class="panel mt-2" aria-labelledby="cohort-risk-heading">
         <div class="panel-row-between wrap-gap">
-          <h3 id="cohort-risk-heading">At-Risk Students Below ${summary.thresholdPercent}% (${atRiskRows.length})</h3>
+          <h2 id="cohort-risk-heading">At-Risk Students Below ${summary.thresholdPercent}% (${atRiskRows.length})</h2>
           <div class="filter-bar">
             <label for="admin-att-subject-filter" class="sr-only">Filter by subject</label>
             <select id="admin-att-subject-filter">

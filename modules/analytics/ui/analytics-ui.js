@@ -211,7 +211,7 @@ export function mountAnalyticsModule(container, { announce }) {
       </section>
 
       <section class="panel mt-2" aria-labelledby="score-breakdown-heading">
-        <h3 id="score-breakdown-heading">Health Score Formula Breakdown (Starts at 100)</h3>
+        <h2 id="score-breakdown-heading">Health Score Formula Breakdown (Starts at 100)</h2>
         <div class="table-scroll">
           <table class="data-table responsive-table">
             <thead>
@@ -249,7 +249,7 @@ export function mountAnalyticsModule(container, { announce }) {
       <div class="two-col-equal mt-2">
         <section class="panel" aria-labelledby="trend-chart-heading">
           <div class="panel-row-between wrap-gap">
-            <h3 id="trend-chart-heading">7-Day Ticket Volume Trend</h3>
+            <h2 id="trend-chart-heading">7-Day Ticket Volume Trend</h2>
             <button type="button" id="toggle-trend-table" class="btn btn-secondary btn-sm"
               aria-expanded="${String(showTrendTable)}" aria-controls="trend-table-wrap">
               ${showTrendTable ? 'Hide Data Table' : 'View Data Table'}
@@ -285,7 +285,7 @@ export function mountAnalyticsModule(container, { announce }) {
 
         <section class="panel" aria-labelledby="cat-chart-heading">
           <div class="panel-row-between wrap-gap">
-            <h3 id="cat-chart-heading">Complaints by Category</h3>
+            <h2 id="cat-chart-heading">Complaints by Category</h2>
             <button type="button" id="toggle-cat-table" class="btn btn-secondary btn-sm"
               aria-expanded="${String(showCategoryTable)}" aria-controls="cat-table-wrap">
               ${showCategoryTable ? 'Hide Data Table' : 'View Data Table'}

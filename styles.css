@@ -589,6 +589,7 @@ button.kpi-btn[aria-pressed="true"] {
   gap: 14px;
 }
 
+.panel h2,
 .panel h3 {
   margin: 0 0 14px 0;
   font-family: var(--font-sans);
@@ -1452,8 +1453,8 @@ textarea:hover {
   }
 
   .role-btn {
-    min-height: 40px;
-    padding: 6px 9px;
+    min-height: 44px;
+    padding: 8px 10px;
     font-size: 12px;
   }
 
@@ -1511,8 +1512,10 @@ textarea:hover {
     min-height: 44px;
   }
 
-  .quick-chip {
-    min-height: 38px;
+  .quick-chip,
+  .btn-sm {
+    min-height: 44px;
+    padding: 8px 12px;
   }
 
   .filter-bar,

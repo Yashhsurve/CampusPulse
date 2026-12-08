@@ -3,6 +3,7 @@
  * Independent module: uses only shared utilities, zero imports from other modules.
  */
 
+import { ATTENDANCE_CONFIG } from '../../../shared/config.js';
 import { clamp } from '../../../shared/utils.js';
 
 /**
@@ -27,10 +28,14 @@ export function isValidAttendanceRecord(rec) {
  * Compute percentage and exact consecutive classes needed to recover to threshold.
  * Returns null for invalid input. Zero conducted classes yields 100% and 0 needed.
  */
-export function evaluateCohortRecord(attended, conducted, thresholdPercent = 75) {
+export function evaluateCohortRecord(attended, conducted, thresholdPercent = ATTENDANCE_CONFIG.DEFAULT_THRESHOLD) {
   const att = Number(attended);
   const cond = Number(conducted);
-  const target = clamp(Number(thresholdPercent) || 75, 50, 95);
+  const target = clamp(
+    Number(thresholdPercent) || ATTENDANCE_CONFIG.DEFAULT_THRESHOLD,
+    ATTENDANCE_CONFIG.MIN_THRESHOLD,
+    ATTENDANCE_CONFIG.MAX_THRESHOLD
+  );
 
   if (!Number.isFinite(att) || !Number.isFinite(cond) || cond < 0 || att < 0 || att > cond) {
     return null;

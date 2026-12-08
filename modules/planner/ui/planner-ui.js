@@ -114,7 +114,7 @@ export function mountPlannerModule(container, { announce }) {
 
       <div class="two-col-layout">
         <section class="panel" aria-labelledby="planner-subjects-heading">
-          <h3 id="planner-subjects-heading">Subjects &amp; Deadlines</h3>
+          <h2 id="planner-subjects-heading">Subjects &amp; Deadlines</h2>
           ${planner.subjects.length === 0 ? `
             <div class="empty-state">
               <p class="small-text">No subjects added yet. Add a course below to generate your study plan.</p>
@@ -157,16 +157,16 @@ export function mountPlannerModule(container, { announce }) {
             </div>
           `}
 
-          <h4 class="section-subhead">Add Subject / Exam Target</h4>
+          <h3 class="section-subhead">Add Subject / Exam Target</h3>
           <form id="planner-add-form" novalidate class="stack-form">
             <div class="inline-grid">
               <div class="field">
                 <label for="sub-code">Course Code <span class="required">*</span></label>
-                <input id="sub-code" name="code" type="text" maxlength="16" required placeholder="CS306" />
+                <input id="sub-code" name="code" type="text" maxlength="16" required ${formError ? 'aria-describedby="planner-form-error"' : ''} placeholder="CS306" />
               </div>
               <div class="field">
                 <label for="sub-name">Subject Name <span class="required">*</span></label>
-                <input id="sub-name" name="name" type="text" maxlength="80" required placeholder="Compiler Design" />
+                <input id="sub-name" name="name" type="text" maxlength="80" required ${formError ? 'aria-describedby="planner-form-error"' : ''} placeholder="Compiler Design" />
               </div>
             </div>
             <div class="inline-grid">
@@ -194,7 +194,7 @@ export function mountPlannerModule(container, { announce }) {
               </div>
             </div>
             <div aria-live="assertive">
-              ${formError ? `<div class="alert-error" role="alert">${ICONS.alert}<span>${escapeHtml(formError)}</span></div>` : ''}
+              ${formError ? `<div id="planner-form-error" class="alert-error" role="alert" tabindex="-1">${ICONS.alert}<span>${escapeHtml(formError)}</span></div>` : ''}
             </div>
             <div class="form-actions">
               <button type="submit" class="btn btn-primary">Add to Planner</button>
@@ -204,7 +204,7 @@ export function mountPlannerModule(container, { announce }) {
 
         <section class="panel" aria-labelledby="planner-schedule-heading">
           <div class="panel-row-between wrap-gap">
-            <h3 id="planner-schedule-heading">Daily Priority Schedule</h3>
+            <h2 id="planner-schedule-heading">Daily Priority Schedule</h2>
             <span class="small-text muted">Marking a day missed automatically re-plans future days</span>
           </div>
 

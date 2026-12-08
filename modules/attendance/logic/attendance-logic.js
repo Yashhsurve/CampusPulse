@@ -4,6 +4,7 @@
  * skip-allowance and consecutive-must-attend recovery calculations.
  */
 
+import { ATTENDANCE_CONFIG } from '../../../shared/config.js';
 import { clamp } from '../../../shared/utils.js';
 
 /**
@@ -37,8 +38,12 @@ export function validateAttendanceInput({ code = '', name = '', attended = 0, co
 /**
  * Evaluate attendance percentage, safe skip allowance, required recovery classes, and risk level.
  */
-export function evaluateSubjectAttendance(subject, targetPercent = 75) {
-  const target = clamp(Number(targetPercent) || 75, 50, 95);
+export function evaluateSubjectAttendance(subject, targetPercent = ATTENDANCE_CONFIG.DEFAULT_THRESHOLD) {
+  const target = clamp(
+    Number(targetPercent) || ATTENDANCE_CONFIG.DEFAULT_THRESHOLD,
+    ATTENDANCE_CONFIG.MIN_THRESHOLD,
+    ATTENDANCE_CONFIG.MAX_THRESHOLD
+  );
   const ratio = target / 100;
   const attended = Math.max(0, Number(subject?.attended) || 0);
   const conducted = Math.max(0, Number(subject?.conducted) || 0);
