@@ -38,23 +38,18 @@ CampusPulse follows an **"AI proposes, code verifies"** architecture:
 
 ## Setup & Deployment
 
-### Local Static Preview (Works Immediately with Demo Data)
-
-```bash
-npx serve .
-```
-
-Or using Vercel CLI (recommended to test `/api/ai` and `/api/health` locally):
+### Local Development (Static + Serverless API)
 
 1. Copy `.env.example` to `.env`:
    ```bash
    cp .env.example .env
    ```
 2. Optionally add your `GEMINI_API_KEY` inside `.env` (never commit `.env`). Without a key, CampusPulse runs cleanly in deterministic **Rule Fallback** mode.
-3. Run locally with Vercel CLI:
+3. Start the built-in local dev server (serves the frontend and `/api/*` handlers):
    ```bash
-   vercel dev
+   npm run dev
    ```
+   Then open `http://localhost:3000`. (Alternatively, `vercel dev` also works if you have the Vercel CLI installed.)
 
 ### Deploy to Vercel
 
