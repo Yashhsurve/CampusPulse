@@ -1,10 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
   <rect width="32" height="32" rx="6" fill="#FFFFFF" />
-  <path d="M2 10 L5 10 L5 24 L15 25 L16 27 L17 25 L27 24 L27 10 L30 10 L30 26 L18 27 L16 29 L14 27 L2 26 Z" fill="#141923" />
-  <path d="M4 7 L13 9 L13 23 L4 22 Z" fill="#141923" />
-  <path d="M28 7 L19 9 L19 23 L28 22 Z" fill="#141923" />
-  <path d="M16 2 C10 2 7 6 7 11 C7 16 16 25 16 25 C16 25 25 16 25 11 C25 6 22 2 16 2 Z" fill="#FFFFFF" />
-  <path d="M16 4 C11 4 9 7 9 11 C9 15 16 22 16 22 C16 22 23 15 23 11 C23 7 20 4 16 4 Z" fill="#141923" />
-  <circle cx="16" cy="11" r="5" fill="#FFFFFF" />
-  <circle cx="16" cy="11" r="3" fill="#D97706" />
+  <path d="M3 4 H12 L15 7 V15 H3 Z" fill="#141923" />
+  <polygon points="23,3 29,9 23,15 17,9" fill="#D97706" />
+  <path d="M3 17 H15 V29 H6 L3 26 Z" fill="#141923" />
+  <path d="M17 17 H29 V26 L26 29 H17 Z" fill="#141923" />
 </svg>

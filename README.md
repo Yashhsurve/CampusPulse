@@ -1,4 +1,4 @@
-<img src="./assets/brand/logo.png" alt="CampusPulse logo: navy open book with a map pin and amber pulse rings" width="96" height="96" />
+<img src="./assets/brand/logo.png" alt="CampusPulse four-block geometric logo in navy and amber" width="96" height="96" />
 
 # CampusPulse
 
@@ -6,7 +6,7 @@ CampusPulse is a modular, deployable smart-campus operations and academic planni
 
 ### Logo
 
-The open book represents learning, the map pin marks the exact campus place that needs attention, and the concentric amber rings are the pulse of the system.
+Three navy geometric blocks represent the core campus pillars (grievances, academic planning, and analytics), unified around the rotated amber block representing the active pulse of what needs attention.
 
 ---
 
