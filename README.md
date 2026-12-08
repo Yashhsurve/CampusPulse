@@ -20,6 +20,7 @@
     <a href="./docs/API.md">API Reference</a> ·
     <a href="./TESTING.md">Testing</a>
   </p>
+  <p><a href="https://campus-pulse-coral.vercel.app/"><strong>Live Demo</strong></a> · No login needed: use the Student/Admin switch in the sidebar</p>
 </div>
 
 ---
@@ -39,7 +40,7 @@ University campuses generate continuous operational signals across hostel mainte
 
 Follow the complete script in [`docs/DEMO.md`](./docs/DEMO.md):
 
-1. **Start & Verify AI Health (`0:15`):** Run `npm start` and open `http://localhost:3000`. The sidebar status pill confirms `AI: Gemini Live` (or `AI: Rules Fallback` if `GEMINI_API_KEY` is omitted) via `GET /api/health`.
+1. **Open & Verify AI Health (`0:15`):** Open the [live demo](https://campus-pulse-coral.vercel.app/). The sidebar status pill shows `AI: Gemini Live` (or `AI: Rules Fallback` if no key is configured) via `GET /api/health`. To run it locally instead, see Getting Started.
 2. **Student Workflow (`1:00`):** File an urgent electrical complaint under **Grievances** (watch live deterministic triage preview update while typing, then submit via `POST /api/ai`). Switch to **Study Plan** to mark a missed day and watch deadlines rebalance cleanly; open **Attendance** to simulate skipping vs consecutive recovery classes.
 3. **Admin Operations (`1:45`):** Toggle **Student -> Admin** in the header switch (smooth transition to teal `#0E7490` and `ADMIN MODE` badge with zero layout shift). Review **Triage Queue** ordered by SLA breach and repeat hotspots, publish a deadline in **Academic Calendar** (synced via `appEventBus`), export anonymized at-risk cohort rows from **Attendance Overview**, and inspect **Campus Analytics**.
 
@@ -203,6 +204,7 @@ Full suite details live in [`TESTING.md`](./TESTING.md):
 ```bash
 npm run check          # Static linter + all 52 unit & integration tests
 npm run test:coverage  # Node native coverage report
+npx playwright install chromium   # one-time browser download for e2e tests
 npm run test:e2e       # Playwright 320-1440px responsive matrix + axe-core WCAG check
 npm run format         # Verify LF line endings and file hygiene
 ```
@@ -222,6 +224,7 @@ npm run format         # Verify LF line endings and file hygiene
 - **Client-Side Persistence:** State (tickets, study plan updates, published calendar events) persists per browser via `localStorage` rather than a shared server database.
 - **Synthetic Cohort:** Admin Attendance Overview tracks a reproducible 48-student synthetic dataset (`23BCS001`-`23BCS048`) to keep PII out of the repository.
 - **Process-Local Cache & Rate Limiter:** `/api/ai` in-memory rate limiting and caching reset on cold serverless container restarts.
+- **Demo Role Switch:** The Student/Admin toggle is a client-side demo control, not authentication. Real deployments would add server-verified sign-in (see Roadmap).
 
 ---
 
@@ -229,4 +232,4 @@ npm run format         # Verify LF line endings and file hygiene
 
 Licensed under the [MIT License](./LICENSE).
 
-Built by **Yash Surve** · [GitHub](https://github.com/yashsurve)
+Built by **Yash Surve** · [GitHub](https://github.com/yashhsurve)
