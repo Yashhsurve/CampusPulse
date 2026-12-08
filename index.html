@@ -2,66 +2,151 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CampusPulse | Smart Campus Operations & Academic Platform</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>CampusPulse | Campus Operations &amp; Academic Platform</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to main content</a>
 
-  <header class="topbar" role="banner">
-    <div class="topbar-inner">
-      <div class="brand">
-        <span class="brand-mark" aria-hidden="true">CP</span>
-        <div>
-          <h1 class="brand-title">CampusPulse</h1>
-          <span class="brand-subtitle">Smart Campus Operations &amp; Academic Planning</span>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Workspace navigation and controls">
+      <div class="sidebar-top">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="12 2 19 21 12 17 5 21 12 2" />
+            </svg>
+          </span>
+          <div class="brand-text">
+            <span class="brand-title">CampusPulse</span>
+            <span class="brand-subtitle">Operations Suite</span>
+          </div>
         </div>
-      </div>
-
-      <div class="topbar-controls">
-        <span id="ai-mode-badge" class="badge badge-neutral" title="Server AI connection status">AI: Checking...</span>
 
         <div class="role-switch" role="group" aria-label="Switch user role">
-          <button type="button" id="role-student-btn" class="role-btn" aria-pressed="true">Student View</button>
-          <button type="button" id="role-admin-btn" class="role-btn" aria-pressed="false">Admin View</button>
+          <button type="button" id="role-student-btn" class="role-btn" aria-pressed="true">Student</button>
+          <button type="button" id="role-admin-btn" class="role-btn" aria-pressed="false">Admin</button>
         </div>
-
-        <button type="button" id="reset-demo-btn" class="btn btn-ghost">Reset Demo Data</button>
       </div>
+
+      <nav class="nav-tabs" aria-label="Primary modules" role="tablist">
+        <button
+          type="button"
+          class="nav-tab"
+          role="tab"
+          id="tab-grievance"
+          data-tab="grievance"
+          aria-selected="true"
+          aria-current="page"
+          aria-controls="panel-grievance"
+        >
+          <svg class="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+            <path d="M12 8v4" />
+            <path d="M12 16h.01" />
+          </svg>
+          <span class="nav-label">Grievances</span>
+        </button>
+
+        <button
+          type="button"
+          class="nav-tab"
+          role="tab"
+          id="tab-planner"
+          data-tab="planner"
+          aria-selected="false"
+          aria-controls="panel-planner"
+          tabindex="-1"
+        >
+          <svg class="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+            <line x1="16" y1="2" x2="16" y2="6" />
+            <line x1="8" y1="2" x2="8" y2="6" />
+            <line x1="3" y1="10" x2="21" y2="10" />
+            <path d="M9 16l2 2 4-4" />
+          </svg>
+          <span class="nav-label">Study Plan</span>
+        </button>
+
+        <button
+          type="button"
+          class="nav-tab"
+          role="tab"
+          id="tab-attendance"
+          data-tab="attendance"
+          aria-selected="false"
+          aria-controls="panel-attendance"
+          tabindex="-1"
+        >
+          <svg class="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            <path d="M9 12l2 2 4-4" />
+          </svg>
+          <span class="nav-label">Attendance</span>
+        </button>
+
+        <button
+          type="button"
+          class="nav-tab"
+          role="tab"
+          id="tab-analytics"
+          data-tab="analytics"
+          aria-selected="false"
+          aria-controls="panel-analytics"
+          tabindex="-1"
+        >
+          <svg class="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="20" x2="18" y2="10" />
+            <line x1="12" y1="20" x2="12" y2="4" />
+            <line x1="6" y1="20" x2="6" y2="14" />
+          </svg>
+          <span class="nav-label">Analytics</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-ai-row">
+          <span class="sidebar-meta-label">Triage Engine</span>
+          <span id="ai-mode-badge" class="badge-ai-chip" title="Server AI connection status">
+            <span class="ai-dot" aria-hidden="true"></span>
+            <span class="ai-label">AI: Checking...</span>
+          </span>
+        </div>
+        <button type="button" id="reset-demo-btn" class="btn btn-sidebar-reset">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="1 4 1 10 7 10" />
+            <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
+          </svg>
+          <span>Reset Demo Data</span>
+        </button>
+      </div>
+    </aside>
+
+    <div class="workspace-main">
+      <main id="main-content" class="main-area" tabindex="-1">
+        <div id="live-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+        <section id="panel-grievance" class="module-panel" role="tabpanel" aria-labelledby="tab-grievance"></section>
+        <section id="panel-planner" class="module-panel" role="tabpanel" aria-labelledby="tab-planner" hidden></section>
+        <section id="panel-attendance" class="module-panel" role="tabpanel" aria-labelledby="tab-attendance" hidden></section>
+        <section id="panel-analytics" class="module-panel" role="tabpanel" aria-labelledby="tab-analytics" hidden></section>
+      </main>
+
+      <footer class="footer" role="contentinfo">
+        <div class="footer-inner">
+          <span>CampusPulse · Local Demo State (persisted in browser storage)</span>
+          <span>AI proposes classification; deterministic code verifies routing, scores, schedules &amp; SLAs.</span>
+        </div>
+      </footer>
     </div>
-
-    <nav class="nav-tabs" aria-label="Primary modules" role="tablist">
-      <button type="button" class="nav-tab" role="tab" id="tab-grievance" data-tab="grievance" aria-selected="true" aria-controls="panel-grievance">
-        Grievance Triage
-      </button>
-      <button type="button" class="nav-tab" role="tab" id="tab-planner" data-tab="planner" aria-selected="false" aria-controls="panel-planner" tabindex="-1">
-        Study &amp; Exam Planner
-      </button>
-      <button type="button" class="nav-tab" role="tab" id="tab-attendance" data-tab="attendance" aria-selected="false" aria-controls="panel-attendance" tabindex="-1">
-        Attendance Guard
-      </button>
-      <button type="button" class="nav-tab" role="tab" id="tab-analytics" data-tab="analytics" aria-selected="false" aria-controls="panel-analytics" tabindex="-1">
-        Admin Analytics
-      </button>
-    </nav>
-  </header>
-
-  <main id="main-content" class="container" tabindex="-1">
-    <div id="live-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
-
-    <section id="panel-grievance" class="module-panel" role="tabpanel" aria-labelledby="tab-grievance"></section>
-    <section id="panel-planner" class="module-panel" role="tabpanel" aria-labelledby="tab-planner" hidden></section>
-    <section id="panel-attendance" class="module-panel" role="tabpanel" aria-labelledby="tab-attendance" hidden></section>
-    <section id="panel-analytics" class="module-panel" role="tabpanel" aria-labelledby="tab-analytics" hidden></section>
-  </main>
-
-  <footer class="footer" role="contentinfo">
-    <div class="container footer-inner">
-      <span>CampusPulse · Local Demo State (persisted in browser localStorage)</span>
-      <span>AI proposes classification; deterministic code verifies scores, schedules &amp; SLAs.</span>
-    </div>
-  </footer>
+  </div>
 
   <script type="module" src="./app.js"></script>
 </body>

@@ -8,25 +8,40 @@ import {
   buildCategoryBreakdown
 } from '../logic/analytics-logic.js';
 
-function getHealthBadgeClass(grade) {
-  if (grade === 'Healthy') return 'badge-success';
-  if (grade === 'Moderate') return 'badge-warn';
-  return 'badge-danger';
+const ICONS = {
+  safe: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>`,
+  warn: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`,
+  critical: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`,
+  kpiHeart: `<svg class="kpi-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>`,
+  kpiTickets: `<svg class="kpi-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>`,
+  kpiClock: `<svg class="kpi-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`,
+  kpiPin: `<svg class="kpi-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>`,
+  spark: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="12 2 15 9 22 12 15 15 12 22 9 15 2 12 9 9 12 2"/></svg>`
+};
+
+function renderHealthBadge(grade) {
+  if (grade === 'Healthy') {
+    return `<span class="badge badge-success">${ICONS.safe}<span>${escapeHtml(grade)}</span></span>`;
+  }
+  if (grade === 'Moderate') {
+    return `<span class="badge badge-warn">${ICONS.warn}<span>${escapeHtml(grade)}</span></span>`;
+  }
+  return `<span class="badge badge-danger">${ICONS.critical}<span>${escapeHtml(grade)}</span></span>`;
 }
 
 function renderTrendSvg(series) {
-  const width = 560;
-  const height = 210;
-  const padLeft = 36;
+  const width = 580;
+  const height = 225;
+  const padLeft = 34;
   const padRight = 16;
-  const padTop = 20;
-  const padBottom = 34;
+  const padTop = 26;
+  const padBottom = 36;
   const chartW = width - padLeft - padRight;
   const chartH = height - padTop - padBottom;
 
   const maxVal = Math.max(2, ...series.map((d) => Math.max(d.opened, d.resolved)));
   const groupW = chartW / series.length;
-  const barW = Math.min(18, Math.max(8, Math.floor((groupW - 12) / 2)));
+  const barW = Math.min(20, Math.max(10, Math.floor((groupW - 14) / 2)));
 
   const bars = series
     .map((d, i) => {
@@ -35,16 +50,22 @@ function renderTrendSvg(series) {
       const resH = Math.round((d.resolved / maxVal) * chartH);
       const openY = padTop + chartH - openH;
       const resY = padTop + chartH - resH;
+      const openX = gx - barW - 2;
+      const resX = gx + 2;
 
       return `
         <g>
-          <rect x="${(gx - barW - 2).toFixed(1)}" y="${openY}" width="${barW}" height="${openH}" fill="#1d4ed8">
+          <rect x="${openX.toFixed(1)}" y="${openY}" width="${barW}" height="${openH}" rx="2" fill="#141923">
             <title>${escapeHtml(d.date)}: ${d.opened} opened</title>
           </rect>
-          <rect x="${(gx + 2).toFixed(1)}" y="${resY}" width="${barW}" height="${resH}" fill="#166534">
+          <text x="${(openX + barW / 2).toFixed(1)}" y="${Math.max(12, openY - 5)}" text-anchor="middle" font-size="11" font-weight="700" fill="#141923">${d.opened}</text>
+
+          <rect x="${resX.toFixed(1)}" y="${resY}" width="${barW}" height="${resH}" rx="2" fill="#047857">
             <title>${escapeHtml(d.date)}: ${d.resolved} resolved</title>
           </rect>
-          <text x="${gx.toFixed(1)}" y="${height - 12}" text-anchor="middle" font-size="11" fill="#475569">${escapeHtml(d.label)}</text>
+          <text x="${(resX + barW / 2).toFixed(1)}" y="${Math.max(12, resY - 5)}" text-anchor="middle" font-size="11" font-weight="700" fill="#047857">${d.resolved}</text>
+
+          <text x="${gx.toFixed(1)}" y="${height - 12}" text-anchor="middle" font-size="11" fill="#4B5563">${escapeHtml(d.label)}</text>
         </g>
       `;
     })
@@ -53,16 +74,16 @@ function renderTrendSvg(series) {
   return `
     <svg class="chart-svg" viewBox="0 0 ${width} ${height}" role="img"
       aria-label="7-day complaint trend bar chart comparing opened and resolved tickets per day">
-      <line x1="${padLeft}" y1="${padTop + chartH}" x2="${width - padRight}" y2="${padTop + chartH}" stroke="#94a3b8" stroke-width="1" />
-      <line x1="${padLeft}" y1="${padTop}" x2="${padLeft}" y2="${padTop + chartH}" stroke="#94a3b8" stroke-width="1" />
-      <text x="${padLeft - 6}" y="${padTop + 4}" text-anchor="end" font-size="11" fill="#475569">${maxVal}</text>
-      <text x="${padLeft - 6}" y="${padTop + chartH}" text-anchor="end" font-size="11" fill="#475569">0</text>
+      <line x1="${padLeft}" y1="${padTop + chartH}" x2="${width - padRight}" y2="${padTop + chartH}" stroke="#CBC6BC" stroke-width="1" />
+      <line x1="${padLeft}" y1="${padTop}" x2="${padLeft}" y2="${padTop + chartH}" stroke="#CBC6BC" stroke-width="1" />
+      <text x="${padLeft - 6}" y="${padTop + 4}" text-anchor="end" font-size="11" fill="#5B6474">${maxVal}</text>
+      <text x="${padLeft - 6}" y="${padTop + chartH}" text-anchor="end" font-size="11" fill="#5B6474">0</text>
       ${bars}
     </svg>
     <div class="ticket-meta mt-1">
       <span><strong>Legend:</strong></span>
-      <span style="color:#1d4ed8;">Solid Blue = Opened</span>
-      <span style="color:#166534;">Solid Green = Resolved</span>
+      <span style="color:#141923;">Dark Ink = Opened</span>
+      <span style="color:#047857;">Forest = Resolved</span>
     </div>
   `;
 }
@@ -72,11 +93,11 @@ function renderCategorySvg(categories) {
     return '<p class="small-text muted">No category data available.</p>';
   }
 
-  const rowH = 30;
+  const rowH = 34;
   const padLeft = 165;
-  const padRight = 34;
+  const padRight = 54;
   const padTop = 10;
-  const width = 560;
+  const width = 580;
   const height = padTop + categories.length * rowH + 14;
   const barAreaW = width - padLeft - padRight;
   const maxTotal = Math.max(1, ...categories.map((c) => c.total));
@@ -89,14 +110,14 @@ function renderCategorySvg(categories) {
 
       return `
         <g>
-          <text x="${padLeft - 8}" y="${y + 15}" text-anchor="end" font-size="11" fill="#0f172a">${escapeHtml(c.category)}</text>
-          <rect x="${padLeft}" y="${y + 4}" width="${totalW}" height="14" fill="#cbd5e1">
+          <text x="${padLeft - 8}" y="${y + 17}" text-anchor="end" font-size="11" font-weight="600" fill="#141923">${escapeHtml(c.category)}</text>
+          <rect x="${padLeft}" y="${y + 5}" width="${totalW}" height="16" rx="2" fill="#E5E2DC">
             <title>${escapeHtml(c.category)}: ${c.total} total</title>
           </rect>
-          <rect x="${padLeft}" y="${y + 4}" width="${activeW}" height="14" fill="#b91c1c">
+          <rect x="${padLeft}" y="${y + 5}" width="${activeW}" height="16" rx="2" fill="#B91C1C">
             <title>${escapeHtml(c.category)}: ${c.active} active</title>
           </rect>
-          <text x="${padLeft + totalW + 6}" y="${y + 15}" font-size="11" fill="#475569">${c.active}/${c.total}</text>
+          <text x="${padLeft + totalW + 8}" y="${y + 17}" font-size="11" font-weight="700" fill="#141923">${c.active} / ${c.total}</text>
         </g>
       `;
     })
@@ -104,13 +125,13 @@ function renderCategorySvg(categories) {
 
   return `
     <svg class="chart-svg" viewBox="0 0 ${width} ${height}" role="img"
-      aria-label="Horizontal bar chart of total vs active complaints by category">
+      aria-label="Horizontal bar chart of total versus active complaints by category">
       ${rows}
     </svg>
     <div class="ticket-meta mt-1">
       <span><strong>Legend:</strong></span>
-      <span style="color:#b91c1c;">Red = Active Backlog</span>
-      <span style="color:#475569;">Gray = Total Tickets (Active/Total)</span>
+      <span style="color:#B91C1C;">Crimson = Active Backlog</span>
+      <span style="color:#4B5563;">Stone = Total Tickets (Active / Total)</span>
     </div>
   `;
 }
@@ -131,53 +152,68 @@ export function mountAnalyticsModule(container, { announce }) {
     const categories = buildCategoryBreakdown(state.grievances, nowMs);
 
     container.innerHTML = `
-      <div class="module-header">
-        <div>
-          <h2>Campus Health &amp; Operations Analytics</h2>
-          <p class="muted">Deterministic Campus Health Score derived from active volume, SLA resolution speed, and recurring hotspots.</p>
+      <header class="module-header">
+        <div class="module-header-copy">
+          <h1 class="page-title">Campus Health &amp; Operations Analytics</h1>
+          <p>Deterministic Campus Health Score derived from active volume, SLA resolution speed, and recurring hotspots.</p>
         </div>
-        <div class="filter-bar">
+        <div class="header-actions">
           ${role === ROLES.ADMIN ? `
-            <button type="button" id="analytics-ai-btn" class="btn btn-secondary" ${loadingSummary ? 'disabled' : ''}>
-              ${loadingSummary ? 'Summarizing...' : 'Generate Executive Brief'}
+            <button type="button" id="analytics-ai-btn" class="btn btn-primary" ${loadingSummary ? 'disabled' : ''}>
+              ${ICONS.spark}
+              <span>${loadingSummary ? 'Summarizing...' : 'Generate Executive Brief'}</span>
             </button>
-          ` : `<span class="badge badge-neutral">Read-Only Transparency View</span>`}
+          ` : `<span class="badge badge-neutral">${ICONS.warn}<span>Read-Only Transparency View</span></span>`}
         </div>
-      </div>
+      </header>
+
+      ${loadingSummary ? `
+        <div class="panel panel-loading" role="status" aria-live="polite">
+          <span class="spinner" aria-hidden="true"></span>
+          <div>
+            <strong>Generating operations brief...</strong>
+            <p class="small-text muted mt-1">Synthesizing current SLA backlogs and hotspot trends.</p>
+          </div>
+        </div>
+      ` : ''}
 
       ${executiveSummary ? `
-        <div class="panel panel-highlight" role="status">
-          <strong>Operations Brief:</strong>
+        <div class="panel panel-highlight" role="status" aria-live="polite">
+          <strong>Operations Brief</strong>
           <p class="small-text mt-1">${escapeHtml(executiveSummary)}</p>
         </div>
       ` : ''}
 
-      <div class="kpi-grid" role="region" aria-label="Campus health summary metrics">
+      <section class="kpi-grid" aria-label="Campus health summary metrics">
         <div class="kpi-card">
-          <span class="kpi-label">Campus Health Score</span>
+          <div class="kpi-head"><span class="kpi-label">Campus Health Score</span>${ICONS.kpiHeart}</div>
           <div class="panel-row-between">
             <strong class="kpi-value">${health.score} / 100</strong>
-            <span class="badge ${getHealthBadgeClass(health.grade)}">${escapeHtml(health.grade)}</span>
+            ${renderHealthBadge(health.grade)}
           </div>
+          <span class="kpi-micro">Target: 80+ Healthy</span>
         </div>
         <div class="kpi-card">
-          <span class="kpi-label">Active / Total Tickets</span>
+          <div class="kpi-head"><span class="kpi-label">Active / Total Tickets</span>${ICONS.kpiTickets}</div>
           <strong class="kpi-value">${health.metrics.active} / ${health.metrics.total}</strong>
+          <span class="kpi-micro">${health.metrics.breachedActive} active SLA breaches</span>
         </div>
         <div class="kpi-card">
-          <span class="kpi-label">Avg Resolution Time</span>
+          <div class="kpi-head"><span class="kpi-label">Avg Resolution Time</span>${ICONS.kpiClock}</div>
           <strong class="kpi-value">${health.metrics.avgResolutionHours}h</strong>
+          <span class="kpi-micro">Baseline: 8h before penalty</span>
         </div>
         <div class="kpi-card">
-          <span class="kpi-label">Active High Hotspots</span>
+          <div class="kpi-head"><span class="kpi-label">Active High Hotspots</span>${ICONS.kpiPin}</div>
           <strong class="kpi-value ${health.metrics.activeHotspots > 0 ? 'text-danger' : ''}">${health.metrics.activeHotspots}</strong>
+          <span class="kpi-micro">Clusters with 2+ open tickets</span>
         </div>
-      </div>
+      </section>
 
       <section class="panel mt-2" aria-labelledby="score-breakdown-heading">
         <h3 id="score-breakdown-heading">Health Score Formula Breakdown (Starts at 100)</h3>
         <div class="table-scroll">
-          <table class="data-table">
+          <table class="data-table responsive-table">
             <thead>
               <tr>
                 <th scope="col">Factor</th>
@@ -188,33 +224,33 @@ export function mountAnalyticsModule(container, { announce }) {
             </thead>
             <tbody>
               <tr>
-                <td>Active Volume &amp; SLA Breaches</td>
-                <td>${health.metrics.active} active, ${health.metrics.breachedActive} breached</td>
-                <td>-35 pts</td>
-                <td>-${health.breakdown.volumePenalty} pts</td>
+                <td data-label="Factor">Active Volume &amp; SLA Breaches</td>
+                <td data-label="Observed Metric">${health.metrics.active} active, ${health.metrics.breachedActive} breached</td>
+                <td data-label="Max Penalty">-35 pts</td>
+                <td data-label="Applied Deduction"><span class="ticket-id">-${health.breakdown.volumePenalty} pts</span></td>
               </tr>
               <tr>
-                <td>Resolution Time (Baseline 8h)</td>
-                <td>${health.metrics.avgResolutionHours}h average</td>
-                <td>-35 pts</td>
-                <td>-${health.breakdown.resolutionTimePenalty} pts</td>
+                <td data-label="Factor">Resolution Time (Baseline 8h)</td>
+                <td data-label="Observed Metric">${health.metrics.avgResolutionHours}h average</td>
+                <td data-label="Max Penalty">-35 pts</td>
+                <td data-label="Applied Deduction"><span class="ticket-id">-${health.breakdown.resolutionTimePenalty} pts</span></td>
               </tr>
               <tr>
-                <td>Location/Category Hotspots</td>
-                <td>${health.metrics.activeHotspots} high-severity clusters</td>
-                <td>-30 pts</td>
-                <td>-${health.breakdown.hotspotPenalty} pts</td>
+                <td data-label="Factor">Location/Category Hotspots</td>
+                <td data-label="Observed Metric">${health.metrics.activeHotspots} high-severity clusters</td>
+                <td data-label="Max Penalty">-30 pts</td>
+                <td data-label="Applied Deduction"><span class="ticket-id">-${health.breakdown.hotspotPenalty} pts</span></td>
               </tr>
             </tbody>
           </table>
         </div>
       </section>
 
-      <div class="two-col-layout mt-2">
+      <div class="two-col-equal mt-2">
         <section class="panel" aria-labelledby="trend-chart-heading">
           <div class="panel-row-between wrap-gap">
             <h3 id="trend-chart-heading">7-Day Ticket Volume Trend</h3>
-            <button type="button" id="toggle-trend-table" class="btn btn-ghost btn-sm"
+            <button type="button" id="toggle-trend-table" class="btn btn-secondary btn-sm"
               aria-expanded="${String(showTrendTable)}" aria-controls="trend-table-wrap">
               ${showTrendTable ? 'Hide Data Table' : 'View Data Table'}
             </button>
@@ -225,7 +261,7 @@ export function mountAnalyticsModule(container, { announce }) {
           </div>
 
           <div id="trend-table-wrap" class="table-scroll mt-2" ${showTrendTable ? '' : 'hidden'}>
-            <table class="data-table">
+            <table class="data-table responsive-table">
               <caption>Daily opened and resolved complaints (last 7 days)</caption>
               <thead>
                 <tr>
@@ -237,9 +273,9 @@ export function mountAnalyticsModule(container, { announce }) {
               <tbody>
                 ${trend.map((d) => `
                   <tr>
-                    <td>${escapeHtml(d.date)}</td>
-                    <td>${d.opened}</td>
-                    <td>${d.resolved}</td>
+                    <td data-label="Date"><span class="mono-ts">${escapeHtml(d.date)}</span></td>
+                    <td data-label="Opened">${d.opened}</td>
+                    <td data-label="Resolved">${d.resolved}</td>
                   </tr>
                 `).join('')}
               </tbody>
@@ -250,7 +286,7 @@ export function mountAnalyticsModule(container, { announce }) {
         <section class="panel" aria-labelledby="cat-chart-heading">
           <div class="panel-row-between wrap-gap">
             <h3 id="cat-chart-heading">Complaints by Category</h3>
-            <button type="button" id="toggle-cat-table" class="btn btn-ghost btn-sm"
+            <button type="button" id="toggle-cat-table" class="btn btn-secondary btn-sm"
               aria-expanded="${String(showCategoryTable)}" aria-controls="cat-table-wrap">
               ${showCategoryTable ? 'Hide Data Table' : 'View Data Table'}
             </button>
@@ -261,7 +297,7 @@ export function mountAnalyticsModule(container, { announce }) {
           </div>
 
           <div id="cat-table-wrap" class="table-scroll mt-2" ${showCategoryTable ? '' : 'hidden'}>
-            <table class="data-table">
+            <table class="data-table responsive-table">
               <caption>Complaint counts, backlog, and average priority by category</caption>
               <thead>
                 <tr>
@@ -275,11 +311,11 @@ export function mountAnalyticsModule(container, { announce }) {
               <tbody>
                 ${categories.map((c) => `
                   <tr>
-                    <td>${escapeHtml(c.category)}</td>
-                    <td>${c.total}</td>
-                    <td>${c.active}</td>
-                    <td>${c.breached}</td>
-                    <td>${c.avgPriority}</td>
+                    <td data-label="Category">${escapeHtml(c.category)}</td>
+                    <td data-label="Total">${c.total}</td>
+                    <td data-label="Active">${c.active}</td>
+                    <td data-label="Breached">${c.breached}</td>
+                    <td data-label="Avg Priority"><span class="ticket-id">${c.avgPriority}</span></td>
                   </tr>
                 `).join('')}
               </tbody>

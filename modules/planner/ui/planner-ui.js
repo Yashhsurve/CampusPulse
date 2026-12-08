@@ -8,6 +8,15 @@ import {
   logSubjectProgress
 } from '../logic/planner-logic.js';
 
+const ICONS = {
+  books: `<svg class="kpi-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>`,
+  clock: `<svg class="kpi-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`,
+  cal: `<svg class="kpi-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`,
+  alert: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`,
+  check: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>`,
+  spark: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="12 2 15 9 22 12 15 15 12 22 9 15 2 12 9 9 12 2"/></svg>`
+};
+
 export function mountPlannerModule(container, { announce }) {
   let formError = '';
   let aiTip = '';
@@ -25,99 +34,125 @@ export function mountPlannerModule(container, { announce }) {
       horizonDays: 10
     });
 
+    const nextExam = [...planner.subjects].sort((a, b) => a.examDate.localeCompare(b.examDate))[0];
+    const missedCount = (planner.missedDates || []).length;
+
     container.innerHTML = `
-      <div class="module-header">
-        <div>
-          <h2>Study &amp; Exam Planner</h2>
-          <p class="muted">Priority-weighted daily schedule driven by exam proximity, assignment deadlines, difficulty, and remaining workload.</p>
+      <header class="module-header">
+        <div class="module-header-copy">
+          <h1 class="page-title">Study &amp; Exam Planner</h1>
+          <p>Priority-weighted daily study schedule driven by exam proximity, assignment deadlines, difficulty, and remaining workload.</p>
         </div>
-        <div class="filter-bar">
-          <label for="planner-daily-hours" class="small-text"><strong>Daily Study Hours:</strong></label>
-          <input id="planner-daily-hours" type="number" min="1" max="14" step="0.5" value="${planner.dailyHours}" style="width: 90px;" />
-          <button type="button" id="planner-ai-tip-btn" class="btn btn-secondary" ${loadingTip ? 'disabled' : ''}>
-            ${loadingTip ? 'Generating Tip...' : 'Get Focus Tip'}
-          </button>
+        <div class="header-actions">
+          <div class="filter-bar">
+            <label for="planner-daily-hours" class="small-text"><strong>Daily Capacity (h):</strong></label>
+            <input id="planner-daily-hours" class="compact-number" type="number" min="1" max="14" step="0.5" value="${planner.dailyHours}" />
+            <button type="button" id="planner-ai-tip-btn" class="btn btn-primary" ${loadingTip ? 'disabled' : ''}>
+              ${ICONS.spark}
+              <span>${loadingTip ? 'Generating Tip...' : 'Get Focus Tip'}</span>
+            </button>
+          </div>
         </div>
-      </div>
+      </header>
+
+      <section class="kpi-grid" aria-label="Study planner summary">
+        <div class="kpi-card">
+          <div class="kpi-head"><span class="kpi-label">Active Subjects</span>${ICONS.books}</div>
+          <strong class="kpi-value">${planner.subjects.length}</strong>
+          <span class="kpi-micro">${nextExam ? `Next exam: ${escapeHtml(nextExam.code)} (${escapeHtml(nextExam.examDate)})` : 'No exams queued'}</span>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-head"><span class="kpi-label">Remaining Workload</span>${ICONS.clock}</div>
+          <strong class="kpi-value">${plan.totalRemainingHours}h</strong>
+          <span class="kpi-micro">Across all active courses</span>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-head"><span class="kpi-label">Planned (10 Days)</span>${ICONS.cal}</div>
+          <strong class="kpi-value">${plan.totalPlannedHours}h</strong>
+          <span class="kpi-micro">Capacity: ${planner.dailyHours}h / day</span>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-head"><span class="kpi-label">Missed Days Marked</span>${ICONS.clock}</div>
+          <strong class="kpi-value ${missedCount > 0 ? 'text-danger' : ''}">${missedCount}</strong>
+          <span class="kpi-micro">${missedCount > 0 ? 'Workload auto-shifted ahead' : 'Schedule on track'}</span>
+        </div>
+      </section>
+
+      ${loadingTip ? `
+        <div class="panel panel-loading" role="status" aria-live="polite">
+          <span class="spinner" aria-hidden="true"></span>
+          <div>
+            <strong>Generating study focus recommendation...</strong>
+            <p class="small-text muted mt-1">Reviewing upcoming exam dates and remaining study hours.</p>
+          </div>
+        </div>
+      ` : ''}
 
       ${aiTip ? `
-        <div class="panel panel-highlight" role="status">
-          <strong>Study Focus Recommendation:</strong>
+        <div class="panel panel-highlight" role="status" aria-live="polite">
+          <strong>Study Focus Recommendation</strong>
           <p class="small-text mt-1">${escapeHtml(aiTip)}</p>
         </div>
       ` : ''}
 
-      <div class="kpi-grid">
-        <div class="kpi-card">
-          <span class="kpi-label">Active Subjects</span>
-          <strong class="kpi-value">${planner.subjects.length}</strong>
-        </div>
-        <div class="kpi-card">
-          <span class="kpi-label">Remaining Workload</span>
-          <strong class="kpi-value">${plan.totalRemainingHours}h</strong>
-        </div>
-        <div class="kpi-card">
-          <span class="kpi-label">Planned (Next 10 Days)</span>
-          <strong class="kpi-value">${plan.totalPlannedHours}h</strong>
-        </div>
-        <div class="kpi-card">
-          <span class="kpi-label">Missed Days Marked</span>
-          <strong class="kpi-value">${(planner.missedDates || []).length}</strong>
-        </div>
-      </div>
-
-      <div class="two-col-layout mt-2">
+      <div class="two-col-layout">
         <section class="panel" aria-labelledby="planner-subjects-heading">
           <h3 id="planner-subjects-heading">Subjects &amp; Deadlines</h3>
-          <div class="table-scroll">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th scope="col">Course</th>
-                  <th scope="col">Exam</th>
-                  <th scope="col">Diff</th>
-                  <th scope="col">Progress</th>
-                  <th scope="col">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${planner.subjects.map((s) => `
+          ${planner.subjects.length === 0 ? `
+            <div class="empty-state">
+              <p class="small-text">No subjects added yet. Add a course below to generate your study plan.</p>
+            </div>
+          ` : `
+            <div class="table-scroll">
+              <table class="data-table responsive-table">
+                <thead>
                   <tr>
-                    <td>
-                      <strong>${escapeHtml(s.code)}</strong><br />
-                      <span class="small-text muted">${escapeHtml(s.name)}</span>
-                    </td>
-                    <td>${escapeHtml(s.examDate)}<br /><span class="field-hint">DL: ${escapeHtml(s.deadlineDate)}</span></td>
-                    <td>${s.difficulty}/5</td>
-                    <td>${s.completedHours} / ${s.estimatedHours}h</td>
-                    <td>
-                      <div class="badge-group">
-                        <button type="button" class="btn btn-secondary btn-sm" data-log-id="${escapeHtml(s.id)}"
-                          ${s.completedHours >= s.estimatedHours ? 'disabled' : ''}>+1h Done</button>
-                        <button type="button" class="btn btn-ghost btn-sm" data-del-id="${escapeHtml(s.id)}">Remove</button>
-                      </div>
-                    </td>
+                    <th scope="col">Course</th>
+                    <th scope="col">Exam</th>
+                    <th scope="col">Difficulty</th>
+                    <th scope="col">Progress</th>
+                    <th scope="col">Actions</th>
                   </tr>
-                `).join('')}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  ${planner.subjects.map((s) => `
+                    <tr>
+                      <td data-label="Course">
+                        <span class="ticket-id">${escapeHtml(s.code)}</span><br />
+                        <span class="small-text">${escapeHtml(s.name)}</span>
+                      </td>
+                      <td data-label="Exam"><span class="mono-ts">${escapeHtml(s.examDate)}</span><br /><span class="field-hint mono-ts">DL: ${escapeHtml(s.deadlineDate)}</span></td>
+                      <td data-label="Difficulty">${s.difficulty}/5</td>
+                      <td data-label="Progress">${s.completedHours} / ${s.estimatedHours}h</td>
+                      <td data-label="Actions">
+                        <div class="badge-group">
+                          <button type="button" class="btn btn-secondary btn-sm" data-log-id="${escapeHtml(s.id)}"
+                            ${s.completedHours >= s.estimatedHours ? 'disabled' : ''}>+1h Done</button>
+                          <button type="button" class="btn btn-ghost btn-sm" data-del-id="${escapeHtml(s.id)}">Remove</button>
+                        </div>
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          `}
 
-          <h4 class="section-subhead mt-3">Add Subject / Exam Target</h4>
+          <h4 class="section-subhead">Add Subject / Exam Target</h4>
           <form id="planner-add-form" novalidate class="stack-form">
             <div class="inline-grid">
               <div class="field">
-                <label for="sub-code">Code *</label>
+                <label for="sub-code">Course Code <span class="required">*</span></label>
                 <input id="sub-code" name="code" type="text" maxlength="16" required placeholder="CS306" />
               </div>
               <div class="field">
-                <label for="sub-name">Subject Name *</label>
+                <label for="sub-name">Subject Name <span class="required">*</span></label>
                 <input id="sub-name" name="name" type="text" maxlength="80" required placeholder="Compiler Design" />
               </div>
             </div>
             <div class="inline-grid">
               <div class="field">
-                <label for="sub-exam">Exam Date *</label>
+                <label for="sub-exam">Exam Date <span class="required">*</span></label>
                 <input id="sub-exam" name="examDate" type="date" required value="${escapeHtml(startDate)}" />
               </div>
               <div class="field">
@@ -135,11 +170,13 @@ export function mountPlannerModule(container, { announce }) {
                 </select>
               </div>
               <div class="field">
-                <label for="sub-hours">Est. Hours *</label>
+                <label for="sub-hours">Est. Hours <span class="required">*</span></label>
                 <input id="sub-hours" name="estimatedHours" type="number" min="1" max="200" step="0.5" value="10" required />
               </div>
             </div>
-            ${formError ? `<div class="alert-error" role="alert">${escapeHtml(formError)}</div>` : ''}
+            <div aria-live="assertive">
+              ${formError ? `<div class="alert-error" role="alert">${ICONS.alert}<span>${escapeHtml(formError)}</span></div>` : ''}
+            </div>
             <div class="form-actions">
               <button type="submit" class="btn btn-primary">Add to Planner</button>
             </div>
@@ -154,37 +191,41 @@ export function mountPlannerModule(container, { announce }) {
 
           ${plan.unscheduledHoursBySubject.length > 0 ? `
             <div class="alert-error mt-1" role="status">
-              Capacity notice: ${plan.unscheduledHoursBySubject.map((u) => `${escapeHtml(u.code)} (${u.unscheduledHours}h)`).join(', ')} could not fit within this 10-day window. Increase daily hours.
+              ${ICONS.alert}
+              <span>Capacity notice: ${plan.unscheduledHoursBySubject.map((u) => `${escapeHtml(u.code)} (${u.unscheduledHours}h)`).join(', ')} could not fit within this 10-day window. Increase daily hours.</span>
             </div>
           ` : ''}
 
           <div class="queue-list mt-2">
             ${plan.days.map((day) => `
-              <article class="ticket-card">
-                <div class="panel-row-between wrap-gap">
-                  <div>
-                    <strong>${escapeHtml(day.date)}</strong>
-                    <span class="badge ${day.isMissed ? 'badge-danger' : 'badge-neutral'} ml-1">
-                      ${day.isMissed ? 'Missed (Re-planned)' : `${day.totalAllocatedHours}h Scheduled`}
-                    </span>
+              <article class="ticket-card ${day.isMissed ? 'urgency-bar-critical' : day.blocks.length > 0 ? 'urgency-bar-high' : 'urgency-bar-resolved'}">
+                <div class="ticket-body">
+                  <div class="panel-row-between wrap-gap">
+                    <div class="badge-group">
+                      <span class="ticket-id">${escapeHtml(day.date)}</span>
+                      <span class="badge ${day.isMissed ? 'badge-danger' : day.blocks.length > 0 ? 'badge-warn' : 'badge-success'}">
+                        ${day.isMissed ? ICONS.alert : ICONS.check}
+                        <span>${day.isMissed ? 'Missed (Re-planned)' : `${day.totalAllocatedHours}h Scheduled`}</span>
+                      </span>
+                    </div>
+                    <button type="button" class="btn btn-secondary btn-sm" data-miss-date="${escapeHtml(day.date)}">
+                      ${day.isMissed ? 'Restore Day' : 'Mark Day Missed'}
+                    </button>
                   </div>
-                  <button type="button" class="btn btn-ghost btn-sm" data-miss-date="${escapeHtml(day.date)}">
-                    ${day.isMissed ? 'Restore Day' : 'Mark Day Missed'}
-                  </button>
-                </div>
 
-                ${day.isMissed ? '<p class="small-text muted mt-1">Skipped — remaining tasks shifted to subsequent days.</p>' :
-                  day.blocks.length === 0 ? '<p class="small-text muted mt-1">No remaining study tasks for this date.</p>' : `
-                  <ul class="ticket-list mt-1">
-                    ${day.blocks.map((b) => `
-                      <li class="ticket-meta">
-                        <span><strong>${escapeHtml(b.code)}</strong> (${escapeHtml(b.name)})</span>
-                        <span><strong>${b.hours}h</strong></span>
-                        <span>Exam: ${escapeHtml(b.examDate)}</span>
-                      </li>
-                    `).join('')}
-                  </ul>
-                `}
+                  ${day.isMissed ? '<p class="small-text muted mt-1">Day skipped — remaining workload shifted deterministically to upcoming days.</p>' :
+                    day.blocks.length === 0 ? '<p class="small-text muted mt-1">No remaining study tasks scheduled for this date.</p>' : `
+                    <ul class="ticket-list mt-1">
+                      ${day.blocks.map((b) => `
+                        <li class="ticket-meta">
+                          <span><strong>${escapeHtml(b.code)}</strong> · ${escapeHtml(b.name)}</span>
+                          <span><strong>${b.hours}h</strong></span>
+                          <span class="mono-ts">Exam: ${escapeHtml(b.examDate)}</span>
+                        </li>
+                      `).join('')}
+                    </ul>
+                  `}
+                </div>
               </article>
             `).join('')}
           </div>
@@ -219,6 +260,7 @@ export function mountPlannerModule(container, { announce }) {
         const res = await callSharedAi('study_tip', { summary: summary || 'No active subjects.' });
         aiTip = `${res.explanation} (${res.source === 'gemini' ? 'Gemini AI' : 'Rule Fallback'})`;
         loadingTip = false;
+        announce('Study focus recommendation ready.');
         render();
       });
     }

@@ -31,16 +31,6 @@ function announce(message) {
   });
 }
 
-function renderPlaceholder(panel, title, description) {
-  if (!panel) return;
-  panel.innerHTML = `
-    <div class="panel">
-      <h2>${title}</h2>
-      <p class="muted">${description}</p>
-    </div>
-  `;
-}
-
 function ensureModuleMounted(tabId) {
   if (mountedModules[tabId]) {
     mountedModules[tabId].refresh();
@@ -51,16 +41,16 @@ function ensureModuleMounted(tabId) {
     mountedModules.grievance = mountGrievanceModule(panels.grievance, { announce });
     return;
   }
-
   if (tabId === 'planner') {
     mountedModules.planner = mountPlannerModule(panels.planner, { announce });
     return;
-  } else if (tabId === 'attendance') {
+  }
+  if (tabId === 'attendance') {
     mountedModules.attendance = mountAttendanceModule(panels.attendance, { announce });
     return;
-  } else if (tabId === 'analytics') {
+  }
+  if (tabId === 'analytics') {
     mountedModules.analytics = mountAnalyticsModule(panels.analytics, { announce });
-    return;
   }
 }
 
@@ -72,10 +62,17 @@ function switchTab(nextTab) {
     const isSelected = btn.dataset.tab === nextTab;
     btn.setAttribute('aria-selected', String(isSelected));
     btn.setAttribute('tabindex', isSelected ? '0' : '-1');
+    if (isSelected) {
+      btn.setAttribute('aria-current', 'page');
+    } else {
+      btn.removeAttribute('aria-current');
+    }
   });
 
   Object.entries(panels).forEach(([key, panel]) => {
-    panel.hidden = key !== nextTab;
+    const isVisible = key === nextTab;
+    panel.hidden = !isVisible;
+    panel.classList.toggle('is-active', isVisible);
   });
 
   ensureModuleMounted(nextTab);
@@ -109,15 +106,20 @@ onRoleChange((role) => {
   }
 });
 
-// Keyboard-accessible tab navigation (ArrowLeft / ArrowRight / Home / End)
+// Keyboard-accessible tab navigation across sidebar, top bar, and mobile bottom bar
 tabButtons.forEach((btn, idx) => {
   btn.addEventListener('click', () => switchTab(btn.dataset.tab));
   btn.addEventListener('keydown', (e) => {
     let targetIdx = null;
-    if (e.key === 'ArrowRight') targetIdx = (idx + 1) % tabButtons.length;
-    if (e.key === 'ArrowLeft') targetIdx = (idx - 1 + tabButtons.length) % tabButtons.length;
-    if (e.key === 'Home') targetIdx = 0;
-    if (e.key === 'End') targetIdx = tabButtons.length - 1;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+      targetIdx = (idx + 1) % tabButtons.length;
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+      targetIdx = (idx - 1 + tabButtons.length) % tabButtons.length;
+    } else if (e.key === 'Home') {
+      targetIdx = 0;
+    } else if (e.key === 'End') {
+      targetIdx = tabButtons.length - 1;
+    }
 
     if (targetIdx !== null) {
       e.preventDefault();
@@ -141,11 +143,14 @@ switchTab('grievance');
 
 checkApiHealth().then((health) => {
   if (!aiBadge) return;
+  const label = aiBadge.querySelector('.ai-label');
   if (health?.aiMode === 'gemini') {
-    aiBadge.textContent = 'AI: Gemini Active';
-    aiBadge.className = 'badge badge-info';
+    if (label) label.textContent = 'AI: Gemini Live';
+    else aiBadge.textContent = 'AI: Gemini Live';
+    aiBadge.className = 'badge-ai-chip is-live';
   } else {
-    aiBadge.textContent = 'AI: Rule Fallback';
-    aiBadge.className = 'badge badge-neutral';
+    if (label) label.textContent = 'AI: Rule Fallback';
+    else aiBadge.textContent = 'AI: Rule Fallback';
+    aiBadge.className = 'badge-ai-chip is-fallback';
   }
 });

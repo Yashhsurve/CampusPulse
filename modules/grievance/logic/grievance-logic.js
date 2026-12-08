@@ -325,3 +325,190 @@ export function updateGrievanceStatus(grievances, id, nextStatus, adminNote = ''
   }
   return { ok: true, grievances: updated };
 }
+
+/**
+ * Compute deterministic SLA burn-down progress for a grievance card bar.
+ * Returns fractionRemaining (0..1), percentRemaining (0..100), state, and accessible label.
+ */
+export function computeSlaBurndown({
+  createdAt,
+  slaHours,
+  nowMs = Date.now(),
+  status = 'Open',
+  resolvedAt = null
+} = {}) {
+  const createdMs = Date.parse(createdAt || '');
+  const hours = Number(slaHours);
+
+  if (!Number.isFinite(createdMs) || !Number.isFinite(hours) || hours <= 0) {
+    return {
+      fractionRemaining: 0,
+      percentRemaining: 0,
+      state: 'invalid',
+      label: 'SLA window unavailable'
+    };
+  }
+
+  const totalMs = hours * 3_600_000;
+  const resolvedMs = status === 'Resolved' && resolvedAt ? Date.parse(resolvedAt) : NaN;
+  const effectiveNow = Number.isFinite(resolvedMs) ? resolvedMs : Number(nowMs);
+  const safeNow = Number.isFinite(effectiveNow) ? effectiveNow : Date.now();
+
+  const elapsedMs = Math.max(0, safeNow - createdMs);
+  const rawFraction = (totalMs - elapsedMs) / totalMs;
+  const fractionRemaining = clamp(Number(rawFraction.toFixed(4)), 0, 1);
+  const percentRemaining = Math.round(fractionRemaining * 100);
+
+  if (status === 'Resolved') {
+    if (elapsedMs > totalMs) {
+      return {
+        fractionRemaining: 0,
+        percentRemaining: 0,
+        state: 'breached',
+        label: 'SLA 0% remaining, resolved after deadline'
+      };
+    }
+    return {
+      fractionRemaining,
+      percentRemaining,
+      state: 'green',
+      label: `SLA met with ${percentRemaining}% window remaining`
+    };
+  }
+
+  if (elapsedMs > totalMs) {
+    return {
+      fractionRemaining: 0,
+      percentRemaining: 0,
+      state: 'breached',
+      label: 'SLA 0% remaining, breached'
+    };
+  }
+
+  if (elapsedMs === totalMs) {
+    return {
+      fractionRemaining: 0,
+      percentRemaining: 0,
+      state: 'at-deadline',
+      label: 'SLA 0% remaining, at deadline'
+    };
+  }
+
+  const state = percentRemaining <= 25 ? 'amber' : 'green';
+  return {
+    fractionRemaining,
+    percentRemaining,
+    state,
+    label: `SLA ${percentRemaining}% remaining`
+  };
+}
+
+const STOP_WORDS = new Set([
+  'the', 'and', 'for', 'with', 'near', 'from', 'this', 'that', 'have', 'been',
+  'are', 'was', 'were', 'into', 'onto', 'very', 'please', 'since', 'today',
+  'yesterday', 'days', 'issue', 'problem', 'campus', 'hostel', 'block', 'room',
+  'floor', 'wing', 'hall', 'not', 'working', 'broken', 'help', 'needed'
+]);
+
+function extractKeywords(text) {
+  const tokens = String(text || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter((tok) => tok.length >= 3 && !STOP_WORDS.has(tok));
+  return new Set(tokens);
+}
+
+/**
+ * Match open/in-progress grievances by meaningful keyword + location overlap.
+ * Prevents false positives by requiring either >=2 overlapping keywords or
+ * same-location + >=1 overlapping keyword.
+ */
+export function findSimilarOpenTickets(
+  { title = '', description = '', location = '' } = {},
+  existingGrievances = []
+) {
+  const inputKeywords = extractKeywords(`${title} ${description}`);
+  const normLoc = String(location || '').trim().toLowerCase();
+
+  if (inputKeywords.size === 0) {
+    return [];
+  }
+
+  const matches = [];
+  for (const ticket of existingGrievances) {
+    if (!ticket || ticket.status === 'Resolved') continue;
+
+    const ticketKeywords = extractKeywords(`${ticket.title || ''} ${ticket.description || ''}`);
+    let overlapCount = 0;
+    for (const kw of inputKeywords) {
+      if (ticketKeywords.has(kw)) overlapCount += 1;
+    }
+
+    const ticketLoc = String(ticket.location || '').trim().toLowerCase();
+    const sameLocation = Boolean(normLoc && ticketLoc && normLoc === ticketLoc);
+
+    if (overlapCount >= 2 || (sameLocation && overlapCount >= 1)) {
+      matches.push({
+        ticket,
+        overlapCount,
+        sameLocation,
+        score: overlapCount * 2 + (sameLocation ? 3 : 0)
+      });
+    }
+  }
+
+  return matches
+    .sort((a, b) => b.score - a.score)
+    .map((m) => m.ticket);
+}
+
+/**
+ * Deterministic local triage preview while typing (never calls the AI API).
+ */
+export function predictLocalTriagePreview(
+  { title = '', description = '', location = '' } = {},
+  existingGrievances = []
+) {
+  const text = `${title} ${description} ${location}`.toLowerCase();
+
+  let category = 'General Admin';
+  if (/(spark|short circuit|wire|shock|power|outage|breaker|elevator|lift|fire|smoke|fan|light|ac\b)/.test(text)) {
+    category = 'Electrical & Safety';
+  } else if (/(water|leak|pipe|tap|drinking|cooler|flush|drain|sewage|toilet|washroom|bathroom)/.test(text)) {
+    category = 'Water & Plumbing';
+  } else if (/(wifi|wi-fi|internet|lan|router|network|portal|login|projector|server|bandwidth)/.test(text)) {
+    category = 'IT & Wi-Fi';
+  } else if (/(mess|food|canteen|hygiene|breakfast|lunch|dinner|roti|dal|stale|insect|spoiled)/.test(text)) {
+    category = 'Mess & Food';
+  } else if (/(lab|equipment|oscilloscope|computer|library|exam|timetable|classroom|bench|attendance)/.test(text)) {
+    category = 'Academic & Labs';
+  } else if (/(security|guard|gate|theft|ragging|harass|stranger|cctv|lock|intruder|dark path)/.test(text)) {
+    category = 'Campus Security';
+  } else if (/(hostel|room|mattress|cupboard|cleaning|garbage|pest|mosquito|warden|laundry)/.test(text)) {
+    category = 'Hostel & Housekeeping';
+  }
+
+  let urgency = 2;
+  if (/(fire|smoke|shock|spark|harass|ragging|intruder|flood|burst|injury|medical|emergency|no water|blackout|collapsed)/.test(text)) {
+    urgency = 5;
+  } else if (/(broken|down since|no electricity|spoiled|insect|unsafe|urgent|cannot|blocked|overflow)/.test(text)) {
+    urgency = 4;
+  } else if (/(slow|flicker|delay|dirty|smell|intermittent|damaged|not working)/.test(text)) {
+    urgency = 3;
+  }
+
+  const safetyRisk = computeSafetyRisk({ category, title, description });
+  const department = routeDepartment(category);
+  const slaHours = getSlaTargetHours(urgency, safetyRisk);
+  const similarTickets = findSimilarOpenTickets({ title, description, location }, existingGrievances);
+
+  return {
+    category,
+    department,
+    slaHours,
+    similarCount: similarTickets.length,
+    similarTickets
+  };
+}
+

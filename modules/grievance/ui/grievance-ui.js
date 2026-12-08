@@ -10,28 +10,153 @@ import {
   sortAdminTriageQueue,
   detectHotspots,
   createGrievanceRecord,
-  updateGrievanceStatus
+  updateGrievanceStatus,
+  computeSlaBurndown,
+  predictLocalTriagePreview
 } from '../logic/grievance-logic.js';
 
-function getSlaBadgeClass(slaStatus) {
-  if (slaStatus === 'SLA Breached' || slaStatus === 'Breached (Resolved)') return 'badge-danger';
-  if (slaStatus === 'Due Soon') return 'badge-warn';
-  if (slaStatus === 'Met SLA') return 'badge-success';
-  return 'badge-neutral';
+const ICONS = {
+  clock: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`,
+  alert: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`,
+  check: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>`,
+  progress: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>`,
+  inbox: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>`,
+  kpiOpen: `<svg class="kpi-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`,
+  kpiBreach: `<svg class="kpi-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/></svg>`,
+  kpiHotspot: `<svg class="kpi-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>`,
+  kpiDone: `<svg class="kpi-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>`
+};
+
+function renderStatusChip(status) {
+  if (status === 'Resolved') {
+    return `<span class="badge badge-success">${ICONS.check}<span>${escapeHtml(status)}</span></span>`;
+  }
+  if (status === 'In Progress') {
+    return `<span class="badge badge-info">${ICONS.progress}<span>${escapeHtml(status)}</span></span>`;
+  }
+  return `<span class="badge badge-warn">${ICONS.clock}<span>${escapeHtml(status)}</span></span>`;
 }
 
-function getStatusBadgeClass(status) {
-  if (status === 'Resolved') return 'badge-success';
-  if (status === 'In Progress') return 'badge-info';
-  return 'badge-warn';
+function renderSlaChip(sla) {
+  const slaStatus = sla.slaStatus;
+  if (slaStatus === 'SLA Breached') {
+    const overText = formatHoursCompact(sla.remainingHours);
+    return `<span class="badge badge-danger">${ICONS.alert}<span>SLA Breached, ${escapeHtml(overText)} over</span></span>`;
+  }
+  if (slaStatus === 'Breached (Resolved)') {
+    return `<span class="badge badge-danger">${ICONS.alert}<span>${escapeHtml(slaStatus)}</span></span>`;
+  }
+  if (slaStatus === 'Due Soon') {
+    return `<span class="badge badge-warn">${ICONS.clock}<span>${escapeHtml(slaStatus)}</span></span>`;
+  }
+  if (slaStatus === 'Met SLA') {
+    return `<span class="badge badge-success">${ICONS.check}<span>${escapeHtml(slaStatus)}</span></span>`;
+  }
+  return `<span class="badge badge-neutral">${ICONS.clock}<span>${escapeHtml(slaStatus)}</span></span>`;
+}
+
+function getUrgencyBarClass(ticket) {
+  if (ticket.status === 'Resolved') return 'urgency-bar-resolved';
+  if (ticket.sla?.isBreached || ticket.urgency >= 5) return 'urgency-bar-critical';
+  if (ticket.urgency >= 3) return 'urgency-bar-high';
+  return 'urgency-bar-medium';
+}
+
+function renderPriorityBadge(t) {
+  const tipId = `ptip-${escapeHtml(t.id)}`;
+  return `
+    <span class="priority-tip-wrap">
+      <button type="button" class="priority-badge-btn" aria-describedby="${tipId}">
+        Priority ${t.priorityScore}
+      </button>
+      <span id="${tipId}" role="tooltip" class="priority-tooltip">
+        Urgency (${t.urgency}) x Safety (${t.safetyRisk}) x Repeat (${t.repeatCount}) = ${t.priorityScore}
+      </span>
+    </span>
+  `;
+}
+
+function renderBurndownBar(ticket, nowMs) {
+  const burn = computeSlaBurndown({
+    createdAt: ticket.createdAt,
+    slaHours: ticket.slaHours,
+    nowMs,
+    status: ticket.status,
+    resolvedAt: ticket.resolvedAt
+  });
+
+  const isRed = burn.state === 'breached' || burn.state === 'at-deadline';
+  const widthPct = isRed ? 100 : burn.percentRemaining;
+  const fillClass = isRed
+    ? 'sla-fill-breached'
+    : burn.state === 'amber'
+      ? 'sla-fill-amber'
+      : 'sla-fill-green';
+
+  return `
+    <div class="sla-burndown" role="img" aria-label="${escapeHtml(burn.label)}" title="${escapeHtml(burn.label)}">
+      <div class="sla-burndown-fill ${fillClass}" style="width: ${widthPct}%;"></div>
+    </div>
+  `;
+}
+
+function computeAverageResolution(sorted) {
+  const resolved = sorted.filter((g) => g.status === 'Resolved');
+  if (resolved.length === 0) return '0h';
+  const avg = resolved.reduce((sum, g) => sum + (g.sla?.elapsedHours || 0), 0) / resolved.length;
+  return formatHoursCompact(avg);
+}
+
+function getTopLocation(items) {
+  if (!items || items.length === 0) return '';
+  const counts = new Map();
+  for (const item of items) {
+    counts.set(item.location, (counts.get(item.location) || 0) + 1);
+  }
+  const top = Array.from(counts.entries()).sort((a, b) => b[1] - a[1])[0];
+  if (!top) return '';
+  const shortLoc = top[0].split(' - ')[0];
+  return `${top[1]} in ${shortLoc}`;
+}
+
+function getTopQuickLocations(grievances, limit = 5) {
+  const counts = new Map();
+  for (const loc of CAMPUS_LOCATIONS) {
+    counts.set(loc, 0);
+  }
+  for (const g of grievances) {
+    if (counts.has(g.location)) {
+      counts.set(g.location, counts.get(g.location) + 1);
+    }
+  }
+  return Array.from(counts.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, limit)
+    .map(([loc]) => loc);
+}
+
+function formatPreviewHtml(preview) {
+  const similarWord = preview.similarCount === 1 ? 'similar open ticket' : 'similar open tickets';
+  return `
+    <div class="triage-preview-main">
+      Predicted route: <strong>${escapeHtml(preview.department)}</strong> |
+      Est. SLA: <strong>${preview.slaHours}h</strong> |
+      <strong>${preview.similarCount}</strong> ${similarWord} found
+    </div>
+    <div class="triage-preview-note">Preview. Final classification by AI on submit.</div>
+  `;
 }
 
 export function mountGrievanceModule(container, { announce }) {
   let statusFilter = 'active';
   let departmentFilter = 'all';
+  let adminKpiFilter = null; // null | 'active' | 'breached' | 'hotspots' | 'resolved'
+  let studentKpiFilter = null; // null | 'mine' | 'open' | 'breached' | 'resolved'
   let lastTriageBanner = null;
   let formError = '';
   let isSubmitting = false;
+  let draftInput = { title: '', location: '', description: '' };
+  let previewDebounceTimer = null;
 
   function render() {
     const state = loadState();
@@ -42,39 +167,103 @@ export function mountGrievanceModule(container, { announce }) {
     const hotspots = detectHotspots(enriched);
 
     if (role === ROLES.ADMIN) {
-      renderAdminView(sorted, hotspots);
+      renderAdminView(sorted, hotspots, nowMs);
     } else {
-      renderStudentView(sorted, state.profile);
+      renderStudentView(sorted, state.profile, state.grievances, nowMs);
     }
   }
 
-  function renderStudentView(sorted, profile) {
+  function renderStudentView(sorted, profile, rawGrievances, nowMs) {
     const myTickets = sorted.filter((g) => g.submittedBy === profile.rollNumber || g.submittedBy === 'Student');
     const otherActive = sorted.filter((g) => g.submittedBy !== profile.rollNumber && g.status !== 'Resolved').slice(0, 4);
+    const openItems = sorted.filter((g) => g.status !== 'Resolved');
+    const breachedItems = openItems.filter((g) => g.sla.isBreached);
+    const resolvedItems = sorted.filter((g) => g.status === 'Resolved');
+    const avgResolution = computeAverageResolution(sorted);
+
+    const breachMicro = breachedItems.length > 0 ? getTopLocation(breachedItems) : 'No active breaches';
+    const openMicro = openItems.length > 0 ? getTopLocation(openItems) : 'Queue clear';
+    const myActiveCount = myTickets.filter((t) => t.status !== 'Resolved').length;
+    const quickLocations = getTopQuickLocations(rawGrievances, 5);
+    const initialPreview = predictLocalTriagePreview(draftInput, rawGrievances);
+
+    let filteredList = null;
+    let filteredHeading = '';
+    if (studentKpiFilter === 'mine') {
+      filteredList = myTickets;
+      filteredHeading = `Filtered: Your Tickets (${filteredList.length})`;
+    } else if (studentKpiFilter === 'open') {
+      filteredList = openItems;
+      filteredHeading = `Filtered: Campus Open Issues (${filteredList.length})`;
+    } else if (studentKpiFilter === 'breached') {
+      filteredList = breachedItems;
+      filteredHeading = `Filtered: SLA Breached Tickets (${filteredList.length})`;
+    } else if (studentKpiFilter === 'resolved') {
+      filteredList = resolvedItems;
+      filteredHeading = `Filtered: Resolved Tickets (${filteredList.length})`;
+    }
 
     container.innerHTML = `
-      <div class="module-header">
-        <div>
-          <h2>Grievance Submission & Triage</h2>
-          <p class="muted">Report hostel, mess, IT, lab, or campus safety issues. AI classifies urgency; deterministic rules route and compute priority SLA.</p>
+      <header class="module-header">
+        <div class="module-header-copy">
+          <h1 class="page-title">Grievance Submission &amp; Triage</h1>
+          <p>Report hostel, mess, IT, lab, or campus safety issues. Gemini classifies urgency while deterministic rules route departments and enforce SLAs.</p>
         </div>
-        <div class="meta-chip">Student ID: ${escapeHtml(profile.rollNumber)}</div>
-      </div>
+        <div class="header-actions">
+          <div class="meta-chip">Student ID: ${escapeHtml(profile.rollNumber)}</div>
+        </div>
+      </header>
+
+      <section class="kpi-grid" aria-label="Grievance summary filters">
+        <button type="button" class="kpi-card kpi-btn" data-student-kpi="mine" aria-pressed="${String(studentKpiFilter === 'mine')}">
+          <div class="kpi-head"><span class="kpi-label">Your Tickets</span>${ICONS.kpiDone}</div>
+          <strong class="kpi-value">${myTickets.length}</strong>
+          <span class="kpi-micro">${myActiveCount} currently active</span>
+        </button>
+
+        <button type="button" class="kpi-card kpi-btn" data-student-kpi="open" aria-pressed="${String(studentKpiFilter === 'open')}">
+          <div class="kpi-head"><span class="kpi-label">Campus Open Issues</span>${ICONS.kpiOpen}</div>
+          <strong class="kpi-value">${openItems.length}</strong>
+          <span class="kpi-micro">${escapeHtml(openMicro)}</span>
+        </button>
+
+        <button type="button" class="kpi-card kpi-btn" data-student-kpi="breached" aria-pressed="${String(studentKpiFilter === 'breached')}">
+          <div class="kpi-head"><span class="kpi-label">SLA Breached</span>${ICONS.kpiBreach}</div>
+          <strong class="kpi-value ${breachedItems.length > 0 ? 'text-danger' : ''}">${breachedItems.length}</strong>
+          <span class="kpi-micro">${escapeHtml(breachMicro)}</span>
+        </button>
+
+        <button type="button" class="kpi-card kpi-btn" data-student-kpi="resolved" aria-pressed="${String(studentKpiFilter === 'resolved')}">
+          <div class="kpi-head"><span class="kpi-label">Avg Resolution</span>${ICONS.kpiHotspot}</div>
+          <strong class="kpi-value">${escapeHtml(avgResolution)}</strong>
+          <span class="kpi-micro">Target: under 12h · ${resolvedItems.length} resolved</span>
+        </button>
+      </section>
+
+      ${isSubmitting ? `
+        <div class="panel panel-loading" role="status" aria-live="polite">
+          <span class="spinner" aria-hidden="true"></span>
+          <div>
+            <strong>AI is triaging your complaint...</strong>
+            <p class="small-text muted mt-1">Classifying category, urgency, and safety risk before routing to the department.</p>
+          </div>
+        </div>
+      ` : ''}
 
       ${lastTriageBanner ? `
-        <div class="panel panel-highlight" role="status">
-          <div class="panel-row-between">
-            <strong>Ticket ${escapeHtml(lastTriageBanner.id)} Logged & Triaged</strong>
-            <span class="badge ${lastTriageBanner.aiSource === 'gemini' ? 'badge-info' : 'badge-neutral'}">
-              Classifier: ${lastTriageBanner.aiSource === 'gemini' ? 'Gemini AI' : 'Rule Fallback'}
+        <div class="panel panel-highlight" role="status" aria-live="polite">
+          <div class="panel-row-between wrap-gap">
+            <strong>Ticket <span class="ticket-id">${escapeHtml(lastTriageBanner.id)}</span> Logged &amp; Triaged</strong>
+            <span class="badge ${lastTriageBanner.aiSource === 'gemini' ? 'badge-success' : 'badge-neutral'}">
+              ${ICONS.check}
+              <span>Classifier: ${lastTriageBanner.aiSource === 'gemini' ? 'Gemini AI' : 'Rule Fallback'}</span>
             </span>
           </div>
           <p class="small-text mt-1">
             Category: <strong>${escapeHtml(lastTriageBanner.category)}</strong> |
-            Routed to: <strong>${escapeHtml(lastTriageBanner.department)}</strong> |
-            Priority Score: <strong>${lastTriageBanner.priorityScore}</strong>
-            (Urgency ${lastTriageBanner.urgency} x Safety ${lastTriageBanner.safetyRisk} x Repeat ${lastTriageBanner.repeatCount}) |
-            SLA Target: <strong>${lastTriageBanner.slaHours}h</strong>
+            Routed Department: <strong>${escapeHtml(lastTriageBanner.department)}</strong> |
+            Priority Score: <span class="ticket-id">${lastTriageBanner.priorityScore}</span>
+            | SLA Target: <strong>${lastTriageBanner.slaHours}h</strong>
           </p>
           ${lastTriageBanner.aiReason ? `<p class="small-text muted mt-1">${escapeHtml(lastTriageBanner.aiReason)}</p>` : ''}
         </div>
@@ -87,50 +276,93 @@ export function mountGrievanceModule(container, { announce }) {
             <div class="field">
               <label for="grv-title">Issue Title <span class="required">*</span></label>
               <input id="grv-title" name="title" type="text" maxlength="160" required
+                value="${escapeHtml(draftInput.title)}"
                 placeholder="e.g., Water cooler leaking on 2nd floor" />
-              <span class="field-hint">4 to 160 characters</span>
+              <span class="field-hint">4 to 160 characters summarizing the issue</span>
             </div>
 
             <div class="field">
               <label for="grv-location">Campus Location <span class="required">*</span></label>
               <select id="grv-location" name="location" required>
                 <option value="">Select location...</option>
-                ${CAMPUS_LOCATIONS.map((loc) => `<option value="${escapeHtml(loc)}">${escapeHtml(loc)}</option>`).join('')}
+                ${CAMPUS_LOCATIONS.map((loc) => `<option value="${escapeHtml(loc)}" ${draftInput.location === loc ? 'selected' : ''}>${escapeHtml(loc)}</option>`).join('')}
               </select>
+              <div class="chip-row" role="group" aria-label="Quick location select">
+                ${quickLocations.map((loc) => `
+                  <button type="button" class="quick-chip" data-quick-location="${escapeHtml(loc)}"
+                    aria-pressed="${String(draftInput.location === loc)}">${escapeHtml(loc.split(' - ')[0])}</button>
+                `).join('')}
+              </div>
             </div>
 
             <div class="field">
               <label for="grv-description">Description <span class="required">*</span></label>
               <textarea id="grv-description" name="description" rows="4" maxlength="1200" required
-                placeholder="Describe exact room/wing, since when it has been occurring, and any safety concern."></textarea>
-              <span class="field-hint" id="grv-desc-count">0 / 1200 characters</span>
+                placeholder="Describe exact room/wing, since when it has been occurring, and any safety concern.">${escapeHtml(draftInput.description)}</textarea>
+              <div class="field-hint-row">
+                <span class="field-hint">Minimum 10 characters</span>
+                <span class="field-hint mono-ts" id="grv-desc-count">${draftInput.description.length} / 1200 characters</span>
+              </div>
             </div>
 
-            ${formError ? `<div class="alert-error" role="alert">${escapeHtml(formError)}</div>` : ''}
+            <div id="grv-live-preview" class="triage-preview-strip" aria-live="polite" aria-atomic="true">
+              ${formatPreviewHtml(initialPreview)}
+            </div>
+
+            <div aria-live="assertive">
+              ${formError ? `<div class="alert-error" role="alert">${ICONS.alert}<span>${escapeHtml(formError)}</span></div>` : ''}
+            </div>
 
             <div class="form-actions">
               <button type="submit" class="btn btn-primary" ${isSubmitting ? 'disabled' : ''}>
-                ${isSubmitting ? 'Classifying & Routing...' : 'Submit Grievance'}
+                ${isSubmitting ? 'AI is triaging...' : 'Submit Grievance'}
               </button>
             </div>
           </form>
         </section>
 
         <section class="panel" aria-labelledby="my-tickets-heading">
-          <div class="panel-row-between">
-            <h3 id="my-tickets-heading">Your Submitted Tickets (${myTickets.length})</h3>
-          </div>
-          ${myTickets.length === 0 ? '<p class="muted small-text">No tickets submitted by you yet.</p>' : `
-            <ul class="ticket-list">
-              ${myTickets.map((t) => renderTicketItem(t)).join('')}
-            </ul>
-          `}
+          ${filteredList !== null ? `
+            <div class="panel-row-between wrap-gap">
+              <h3 id="my-tickets-heading">${escapeHtml(filteredHeading)}</h3>
+              <button type="button" class="btn btn-ghost btn-sm" id="student-clear-kpi">Clear Filter</button>
+            </div>
+            ${filteredList.length === 0 ? `
+              <div class="empty-state">
+                ${ICONS.inbox}
+                <p class="small-text">No tickets match this KPI filter.</p>
+              </div>
+            ` : `
+              <ul class="ticket-list">
+                ${filteredList.map((t) => renderTicketItem(t, nowMs)).join('')}
+              </ul>
+            `}
+          ` : `
+            <div class="panel-row-between">
+              <h3 id="my-tickets-heading">Your Submitted Tickets (${myTickets.length})</h3>
+            </div>
+            ${myTickets.length === 0 ? `
+              <div class="empty-state">
+                ${ICONS.inbox}
+                <p class="small-text">You have not submitted any tickets yet. Use the form to report an issue.</p>
+              </div>
+            ` : `
+              <ul class="ticket-list">
+                ${myTickets.map((t) => renderTicketItem(t, nowMs)).join('')}
+              </ul>
+            `}
 
-          <h4 class="section-subhead mt-3">Active Campus Tickets (Peer Visibility)</h4>
-          ${otherActive.length === 0 ? '<p class="muted small-text">No other active tickets.</p>' : `
-            <ul class="ticket-list">
-              ${otherActive.map((t) => renderTicketItem(t)).join('')}
-            </ul>
+            <h4 class="section-subhead">Active Campus Tickets (Peer Visibility)</h4>
+            ${otherActive.length === 0 ? `
+              <div class="empty-state">
+                ${ICONS.inbox}
+                <p class="small-text">No other active campus tickets right now.</p>
+              </div>
+            ` : `
+              <ul class="ticket-list">
+                ${otherActive.map((t) => renderTicketItem(t, nowMs)).join('')}
+              </ul>
+            `}
           `}
         </section>
       </div>
@@ -139,7 +371,7 @@ export function mountGrievanceModule(container, { announce }) {
     bindStudentEvents();
   }
 
-  function renderTicketItem(t) {
+  function renderTicketItem(t, nowMs) {
     const remainingText =
       t.status === 'Resolved'
         ? `Resolved in ${formatHoursCompact(t.sla.elapsedHours)}`
@@ -148,74 +380,106 @@ export function mountGrievanceModule(container, { announce }) {
           : `${formatHoursCompact(t.sla.remainingHours)} left`;
 
     return `
-      <li class="ticket-card">
-        <div class="panel-row-between">
-          <span class="ticket-id">${escapeHtml(t.id)} · ${escapeHtml(t.location)}</span>
-          <div class="badge-group">
-            <span class="badge ${getStatusBadgeClass(t.status)}">${escapeHtml(t.status)}</span>
-            <span class="badge ${getSlaBadgeClass(t.sla.slaStatus)}">${escapeHtml(t.sla.slaStatus)}</span>
+      <li class="ticket-card ${getUrgencyBarClass(t)}">
+        <div class="ticket-body">
+          <div class="panel-row-between wrap-gap">
+            <span class="ticket-id">${escapeHtml(t.id)} · ${escapeHtml(t.location)}</span>
+            <div class="badge-group">
+              ${renderPriorityBadge(t)}
+              ${renderStatusChip(t.status)}
+              ${renderSlaChip(t.sla)}
+            </div>
           </div>
+          <div class="ticket-title">${escapeHtml(t.title)}</div>
+          <div class="ticket-meta">
+            <span class="mono-ts">${escapeHtml(formatDateTime(t.createdAt))}</span>
+            <span>${escapeHtml(remainingText)}</span>
+          </div>
+          ${t.adminNote ? `<div class="ticket-note"><strong>Admin note:</strong> ${escapeHtml(t.adminNote)}</div>` : ''}
         </div>
-        <div class="ticket-title">${escapeHtml(t.title)}</div>
-        <div class="ticket-meta">
-          <span>${escapeHtml(t.category)} -> ${escapeHtml(t.department)}</span>
-          <span>Priority: <strong>${t.priorityScore}</strong> (${t.urgency}×${t.safetyRisk}×${t.repeatCount})</span>
-          <span>${escapeHtml(remainingText)}</span>
+        <div class="ticket-spec-strip">
+          <span>Dept: <strong>${escapeHtml(t.department)}</strong> · ${escapeHtml(t.category)}</span>
+          <span class="ticket-spec-scores">Urgency ${t.urgency}/5 | Safety ${t.safetyRisk}x | Repeat ${t.repeatCount}x</span>
         </div>
-        ${t.adminNote ? `<div class="ticket-note">Admin note: ${escapeHtml(t.adminNote)}</div>` : ''}
+        ${renderBurndownBar(t, nowMs)}
       </li>
     `;
   }
 
-  function renderAdminView(sorted, hotspots) {
-    const openCount = sorted.filter((g) => g.status !== 'Resolved').length;
-    const breachedCount = sorted.filter((g) => g.status !== 'Resolved' && g.sla.isBreached).length;
-    const resolvedCount = sorted.filter((g) => g.status === 'Resolved').length;
+  function renderAdminView(sorted, hotspots, nowMs) {
+    const activeItems = sorted.filter((g) => g.status !== 'Resolved');
+    const breachedItems = activeItems.filter((g) => g.sla.isBreached);
+    const resolvedItems = sorted.filter((g) => g.status === 'Resolved');
+    const highHotspots = hotspots.filter((h) => h.activeCount >= 2);
+    const hotspotKeys = new Set(highHotspots.map((h) => `${h.location}::${h.category}`));
+    const avgResolution = computeAverageResolution(sorted);
     const departments = Array.from(new Set(sorted.map((g) => g.department))).sort();
 
+    const activeMicro = activeItems.length > 0 ? getTopLocation(activeItems) : 'Queue clear';
+    const breachMicro = breachedItems.length > 0 ? getTopLocation(breachedItems) : 'No active breaches';
+    const hotspotMicro =
+      highHotspots.length > 0 ? `Top: ${highHotspots[0].location.split(' - ')[0]}` : 'No repeat clusters';
+
+    const effectiveStatus = adminKpiFilter || statusFilter;
     const filtered = sorted.filter((g) => {
-      if (statusFilter === 'active' && g.status === 'Resolved') return false;
-      if (statusFilter === 'breached' && (g.status === 'Resolved' || !g.sla.isBreached)) return false;
-      if (statusFilter === 'resolved' && g.status !== 'Resolved') return false;
+      if (effectiveStatus === 'active' && g.status === 'Resolved') return false;
+      if (effectiveStatus === 'breached' && (g.status === 'Resolved' || !g.sla.isBreached)) return false;
+      if (effectiveStatus === 'hotspots' && !hotspotKeys.has(`${g.location}::${g.category}`)) return false;
+      if (effectiveStatus === 'resolved' && g.status !== 'Resolved') return false;
       if (departmentFilter !== 'all' && g.department !== departmentFilter) return false;
       return true;
     });
 
     container.innerHTML = `
-      <div class="module-header">
-        <div>
-          <h2>Admin Grievance Triage Queue</h2>
-          <p class="muted">Sorted deterministically by SLA breach status, priority score (Urgency x Safety Risk x Repeat Count), and age.</p>
+      <header class="module-header">
+        <div class="module-header-copy">
+          <h1 class="page-title">Admin Grievance Triage Queue</h1>
+          <p>Sorted deterministically by SLA breach state, priority score (Urgency x Safety Risk x Repeat Count), and ticket age.</p>
         </div>
-      </div>
+        <div class="header-actions">
+          <div class="meta-chip">${resolvedItems.length} Resolved · Avg ${escapeHtml(avgResolution)}</div>
+        </div>
+      </header>
 
-      <div class="kpi-grid" role="region" aria-label="Grievance KPI summary">
-        <div class="kpi-card">
-          <span class="kpi-label">Active Tickets</span>
-          <strong class="kpi-value">${openCount}</strong>
-        </div>
-        <div class="kpi-card">
-          <span class="kpi-label">SLA Breached (Active)</span>
-          <strong class="kpi-value ${breachedCount > 0 ? 'text-danger' : ''}">${breachedCount}</strong>
-        </div>
-        <div class="kpi-card">
-          <span class="kpi-label">Active Hotspots</span>
-          <strong class="kpi-value">${hotspots.filter((h) => h.activeCount >= 2).length}</strong>
-        </div>
-        <div class="kpi-card">
-          <span class="kpi-label">Resolved Tickets</span>
-          <strong class="kpi-value">${resolvedCount}</strong>
-        </div>
-      </div>
+      <section class="kpi-grid" aria-label="Grievance KPI summary filters">
+        <button type="button" class="kpi-card kpi-btn" data-admin-kpi="active" aria-pressed="${String(adminKpiFilter === 'active')}">
+          <div class="kpi-head"><span class="kpi-label">Active Tickets</span>${ICONS.kpiOpen}</div>
+          <strong class="kpi-value">${activeItems.length}</strong>
+          <span class="kpi-micro">${escapeHtml(activeMicro)}</span>
+        </button>
+
+        <button type="button" class="kpi-card kpi-btn" data-admin-kpi="breached" aria-pressed="${String(adminKpiFilter === 'breached')}">
+          <div class="kpi-head"><span class="kpi-label">SLA Breached (Active)</span>${ICONS.kpiBreach}</div>
+          <strong class="kpi-value ${breachedItems.length > 0 ? 'text-danger' : ''}">${breachedItems.length}</strong>
+          <span class="kpi-micro">${escapeHtml(breachMicro)}</span>
+        </button>
+
+        <button type="button" class="kpi-card kpi-btn" data-admin-kpi="hotspots" aria-pressed="${String(adminKpiFilter === 'hotspots')}">
+          <div class="kpi-head"><span class="kpi-label">Active Hotspots</span>${ICONS.kpiHotspot}</div>
+          <strong class="kpi-value">${highHotspots.length}</strong>
+          <span class="kpi-micro">${escapeHtml(hotspotMicro)}</span>
+        </button>
+
+        <button type="button" class="kpi-card kpi-btn" data-admin-kpi="resolved" aria-pressed="${String(adminKpiFilter === 'resolved')}">
+          <div class="kpi-head"><span class="kpi-label">Avg Resolution Time</span>${ICONS.kpiDone}</div>
+          <strong class="kpi-value">${escapeHtml(avgResolution)}</strong>
+          <span class="kpi-micro">Target: under 12h · ${resolvedItems.length} resolved</span>
+        </button>
+      </section>
 
       <section class="panel mt-2" aria-labelledby="hotspot-heading">
-        <div class="panel-row-between">
-          <h3 id="hotspot-heading">Repeat-Issue & Hotspot Detection</h3>
-          <span class="small-text muted">Clusters with 2+ complaints at the same location & category</span>
+        <div class="panel-row-between wrap-gap">
+          <h3 id="hotspot-heading">Repeat-Issue &amp; Hotspot Detection</h3>
+          <span class="small-text muted">Clusters with 2+ complaints at the same location &amp; category</span>
         </div>
-        ${hotspots.length === 0 ? '<p class="small-text muted mt-1">No repeat-issue hotspots detected currently.</p>' : `
+        ${hotspots.length === 0 ? `
+          <div class="empty-state mt-1">
+            ${ICONS.inbox}
+            <p class="small-text">No repeat-issue hotspots detected currently.</p>
+          </div>
+        ` : `
           <div class="table-scroll mt-1">
-            <table class="data-table">
+            <table class="data-table responsive-table">
               <thead>
                 <tr>
                   <th scope="col">Location</th>
@@ -230,13 +494,18 @@ export function mountGrievanceModule(container, { announce }) {
               <tbody>
                 ${hotspots.map((h) => `
                   <tr>
-                    <td>${escapeHtml(h.location)}</td>
-                    <td>${escapeHtml(h.category)}</td>
-                    <td>${escapeHtml(h.department)}</td>
-                    <td>${h.totalCount}</td>
-                    <td>${h.activeCount}</td>
-                    <td>${h.maxPriorityScore}</td>
-                    <td><span class="badge ${h.severity === 'High' ? 'badge-danger' : 'badge-warn'}">${escapeHtml(h.severity)}</span></td>
+                    <td data-label="Location">${escapeHtml(h.location)}</td>
+                    <td data-label="Category">${escapeHtml(h.category)}</td>
+                    <td data-label="Department">${escapeHtml(h.department)}</td>
+                    <td data-label="Total">${h.totalCount}</td>
+                    <td data-label="Active">${h.activeCount}</td>
+                    <td data-label="Max Priority"><span class="ticket-id">${h.maxPriorityScore}</span></td>
+                    <td data-label="Severity">
+                      <span class="badge ${h.severity === 'High' ? 'badge-danger' : 'badge-warn'}">
+                        ${h.severity === 'High' ? ICONS.alert : ICONS.clock}
+                        <span>${escapeHtml(h.severity)}</span>
+                      </span>
+                    </td>
                   </tr>
                 `).join('')}
               </tbody>
@@ -251,10 +520,11 @@ export function mountGrievanceModule(container, { announce }) {
           <div class="filter-bar">
             <label for="grv-filter-status" class="sr-only">Filter by status</label>
             <select id="grv-filter-status">
-              <option value="active" ${statusFilter === 'active' ? 'selected' : ''}>Active (Open / In Progress)</option>
-              <option value="breached" ${statusFilter === 'breached' ? 'selected' : ''}>SLA Breached Only</option>
-              <option value="resolved" ${statusFilter === 'resolved' ? 'selected' : ''}>Resolved</option>
-              <option value="all" ${statusFilter === 'all' ? 'selected' : ''}>All Tickets</option>
+              <option value="active" ${effectiveStatus === 'active' ? 'selected' : ''}>Active (Open / In Progress)</option>
+              <option value="breached" ${effectiveStatus === 'breached' ? 'selected' : ''}>SLA Breached Only</option>
+              <option value="hotspots" ${effectiveStatus === 'hotspots' ? 'selected' : ''}>Hotspot Tickets Only</option>
+              <option value="resolved" ${effectiveStatus === 'resolved' ? 'selected' : ''}>Resolved</option>
+              <option value="all" ${effectiveStatus === 'all' ? 'selected' : ''}>All Tickets</option>
             </select>
 
             <label for="grv-filter-dept" class="sr-only">Filter by department</label>
@@ -265,9 +535,14 @@ export function mountGrievanceModule(container, { announce }) {
           </div>
         </div>
 
-        ${filtered.length === 0 ? '<p class="small-text muted mt-2">No tickets match the selected filters.</p>' : `
+        ${filtered.length === 0 ? `
+          <div class="empty-state mt-2">
+            ${ICONS.inbox}
+            <p class="small-text">No tickets match the selected status or department filters.</p>
+          </div>
+        ` : `
           <div class="queue-list mt-2">
-            ${filtered.map((t) => renderAdminQueueCard(t)).join('')}
+            ${filtered.map((t) => renderAdminQueueCard(t, nowMs)).join('')}
           </div>
         `}
       </section>
@@ -276,7 +551,7 @@ export function mountGrievanceModule(container, { announce }) {
     bindAdminEvents();
   }
 
-  function renderAdminQueueCard(t) {
+  function renderAdminQueueCard(t, nowMs) {
     const slaTimer =
       t.status === 'Resolved'
         ? `Resolved in ${formatHoursCompact(t.sla.elapsedHours)} (SLA ${t.sla.targetHours}h)`
@@ -285,56 +560,134 @@ export function mountGrievanceModule(container, { announce }) {
           : `${formatHoursCompact(t.sla.remainingHours)} remaining (SLA ${t.sla.targetHours}h)`;
 
     return `
-      <article class="queue-card" data-ticket-id="${escapeHtml(t.id)}">
-        <div class="panel-row-between wrap-gap">
-          <div>
-            <span class="ticket-id">${escapeHtml(t.id)} · ${escapeHtml(t.location)} · ${escapeHtml(formatDateTime(t.createdAt))}</span>
-            <h4 class="queue-title">${escapeHtml(t.title)}</h4>
+      <article class="queue-card ${getUrgencyBarClass(t)}" data-ticket-id="${escapeHtml(t.id)}">
+        <div class="ticket-body">
+          <div class="panel-row-between wrap-gap">
+            <div>
+              <span class="ticket-id">${escapeHtml(t.id)}</span>
+              <span class="mono-ts"> · ${escapeHtml(t.location)} · ${escapeHtml(formatDateTime(t.createdAt))}</span>
+              <h4 class="queue-title">${escapeHtml(t.title)}</h4>
+            </div>
+            <div class="badge-group">
+              ${renderPriorityBadge(t)}
+              ${renderStatusChip(t.status)}
+              ${renderSlaChip(t.sla)}
+            </div>
           </div>
-          <div class="badge-group">
-            <span class="badge badge-priority">Priority ${t.priorityScore} (${t.urgency}×${t.safetyRisk}×${t.repeatCount})</span>
-            <span class="badge ${getStatusBadgeClass(t.status)}">${escapeHtml(t.status)}</span>
-            <span class="badge ${getSlaBadgeClass(t.sla.slaStatus)}">${escapeHtml(t.sla.slaStatus)}</span>
+
+          <p class="small-text mt-1">${escapeHtml(t.description)}</p>
+
+          <div class="ticket-meta mt-1">
+            <span>Sentiment: <strong>${escapeHtml(t.sentiment)}</strong></span>
+            <span>${escapeHtml(slaTimer)}</span>
+            <span>Classifier: ${t.aiSource === 'gemini' ? 'Gemini AI' : escapeHtml(t.aiSource || 'fallback')}</span>
           </div>
+
+          <form class="inline-update-form" data-update-id="${escapeHtml(t.id)}">
+            <div class="inline-field">
+              <label for="status-${escapeHtml(t.id)}">Status</label>
+              <select id="status-${escapeHtml(t.id)}" name="status">
+                ${GRIEVANCE_STATUSES.map((s) => `<option value="${s}" ${t.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+              </select>
+            </div>
+            <div class="inline-field grow">
+              <label for="note-${escapeHtml(t.id)}">Resolution / Action Note</label>
+              <input id="note-${escapeHtml(t.id)}" name="adminNote" type="text" maxlength="300"
+                value="${escapeHtml(t.adminNote || '')}" placeholder="Action taken or assignment note" />
+            </div>
+            <button type="submit" class="btn btn-primary">Save Update</button>
+          </form>
         </div>
-
-        <p class="small-text mt-1">${escapeHtml(t.description)}</p>
-
-        <div class="ticket-meta mt-1">
-          <span>Category: <strong>${escapeHtml(t.category)}</strong></span>
-          <span>Department: <strong>${escapeHtml(t.department)}</strong></span>
-          <span>Sentiment: <strong>${escapeHtml(t.sentiment)}</strong></span>
-          <span>${escapeHtml(slaTimer)}</span>
+        <div class="ticket-spec-strip">
+          <span>Dept: <strong>${escapeHtml(t.department)}</strong> · ${escapeHtml(t.category)}</span>
+          <span class="ticket-spec-scores">Urgency ${t.urgency}/5 | Safety ${t.safetyRisk}x | Repeat ${t.repeatCount}x</span>
         </div>
-
-        <form class="inline-update-form mt-2" data-update-id="${escapeHtml(t.id)}">
-          <div class="inline-field">
-            <label for="status-${escapeHtml(t.id)}">Status</label>
-            <select id="status-${escapeHtml(t.id)}" name="status">
-              ${GRIEVANCE_STATUSES.map((s) => `<option value="${s}" ${t.status === s ? 'selected' : ''}>${s}</option>`).join('')}
-            </select>
-          </div>
-          <div class="inline-field grow">
-            <label for="note-${escapeHtml(t.id)}">Resolution / Action Note</label>
-            <input id="note-${escapeHtml(t.id)}" name="adminNote" type="text" maxlength="300"
-              value="${escapeHtml(t.adminNote || '')}" placeholder="Action taken or assignment note" />
-          </div>
-          <button type="submit" class="btn btn-secondary">Save Update</button>
-        </form>
+        ${renderBurndownBar(t, nowMs)}
       </article>
     `;
   }
 
+  function updateLivePreviewDom() {
+    const previewEl = container.querySelector('#grv-live-preview');
+    if (!previewEl) return;
+    const state = loadState();
+    const preview = predictLocalTriagePreview(draftInput, state.grievances);
+    previewEl.innerHTML = formatPreviewHtml(preview);
+  }
+
   function bindStudentEvents() {
     const form = container.querySelector('#grievance-form');
-    const desc = container.querySelector('#grv-description');
+    const titleEl = container.querySelector('#grv-title');
+    const locEl = container.querySelector('#grv-location');
+    const descEl = container.querySelector('#grv-description');
     const counter = container.querySelector('#grv-desc-count');
+    const quickChips = container.querySelectorAll('[data-quick-location]');
 
-    if (desc && counter) {
-      desc.addEventListener('input', () => {
-        counter.textContent = `${desc.value.length} / 1200 characters`;
+    container.querySelectorAll('[data-student-kpi]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const next = btn.getAttribute('data-student-kpi');
+        studentKpiFilter = studentKpiFilter === next ? null : next;
+        announce(studentKpiFilter ? `Filtered tickets by ${next}.` : 'Cleared ticket filter.');
+        render();
+      });
+    });
+
+    const clearBtn = container.querySelector('#student-clear-kpi');
+    if (clearBtn) {
+      clearBtn.addEventListener('click', () => {
+        studentKpiFilter = null;
+        announce('Cleared ticket filter.');
+        render();
       });
     }
+
+    const schedulePreviewUpdate = () => {
+      clearTimeout(previewDebounceTimer);
+      previewDebounceTimer = setTimeout(() => {
+        updateLivePreviewDom();
+      }, 300);
+    };
+
+    if (titleEl) {
+      titleEl.addEventListener('input', () => {
+        draftInput.title = titleEl.value;
+        schedulePreviewUpdate();
+      });
+    }
+
+    if (descEl) {
+      descEl.addEventListener('input', () => {
+        draftInput.description = descEl.value;
+        if (counter) counter.textContent = `${descEl.value.length} / 1200 characters`;
+        schedulePreviewUpdate();
+      });
+    }
+
+    const syncQuickChipPressed = (selectedVal) => {
+      quickChips.forEach((chip) => {
+        chip.setAttribute('aria-pressed', String(chip.getAttribute('data-quick-location') === selectedVal));
+      });
+    };
+
+    if (locEl) {
+      locEl.addEventListener('change', () => {
+        draftInput.location = locEl.value;
+        syncQuickChipPressed(locEl.value);
+        clearTimeout(previewDebounceTimer);
+        updateLivePreviewDom();
+      });
+    }
+
+    quickChips.forEach((chip) => {
+      chip.addEventListener('click', () => {
+        const loc = chip.getAttribute('data-quick-location') || '';
+        if (locEl) {
+          locEl.value = loc;
+          locEl.dispatchEvent(new Event('change', { bubbles: true }));
+          announce(`Selected location ${loc}.`);
+        }
+      });
+    });
 
     if (!form) return;
     form.addEventListener('submit', async (event) => {
@@ -371,6 +724,7 @@ export function mountGrievanceModule(container, { announce }) {
       const nextState = updateStateSlice('grievances', (list) => [newRecord, ...list]);
       const enrichedNew = enrichGrievance(newRecord, nextState.grievances, Date.now());
       lastTriageBanner = enrichedNew;
+      draftInput = { title: '', location: '', description: '' };
       isSubmitting = false;
       announce(`Grievance ${newRecord.id} submitted and routed to ${newRecord.department}.`);
       render();
@@ -378,12 +732,29 @@ export function mountGrievanceModule(container, { announce }) {
   }
 
   function bindAdminEvents() {
+    container.querySelectorAll('[data-admin-kpi]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const next = btn.getAttribute('data-admin-kpi');
+        adminKpiFilter = adminKpiFilter === next ? null : next;
+        if (adminKpiFilter) {
+          statusFilter = adminKpiFilter;
+        } else {
+          statusFilter = 'active';
+        }
+        announce(adminKpiFilter ? `Filtered queue to ${adminKpiFilter}.` : 'Cleared KPI filter.');
+        render();
+      });
+    });
+
     const statusSel = container.querySelector('#grv-filter-status');
     const deptSel = container.querySelector('#grv-filter-dept');
 
     if (statusSel) {
       statusSel.addEventListener('change', (e) => {
         statusFilter = e.target.value;
+        adminKpiFilter = ['active', 'breached', 'hotspots', 'resolved'].includes(statusFilter)
+          ? statusFilter
+          : null;
         render();
       });
     }

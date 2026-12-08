@@ -13,7 +13,10 @@ import {
   sortAdminTriageQueue,
   detectHotspots,
   createGrievanceRecord,
-  updateGrievanceStatus
+  updateGrievanceStatus,
+  computeSlaBurndown,
+  findSimilarOpenTickets,
+  predictLocalTriagePreview
 } from '../logic/grievance-logic.js';
 
 const BASE_NOW = Date.parse('2026-12-08T12:00:00Z');
@@ -233,4 +236,132 @@ test('createGrievanceRecord and updateGrievanceStatus manage lifecycle cleanly',
   assert.equal(resolved.grievances[0].status, 'Resolved');
   assert.ok(resolved.grievances[0].resolvedAt);
   assert.equal(resolved.grievances[0].adminNote, 'Replaced 2 tube lights');
+});
+
+test('computeSlaBurndown handles 100%, 0%, exact deadline, past deadline, and invalid inputs', () => {
+  const created = '2026-12-08T08:00:00Z';
+  const createdMs = Date.parse(created);
+
+  // 100% remaining at creation (and clamped if now < created)
+  const full = computeSlaBurndown({ createdAt: created, slaHours: 4, nowMs: createdMs });
+  assert.equal(full.fractionRemaining, 1);
+  assert.equal(full.percentRemaining, 100);
+  assert.equal(full.state, 'green');
+  assert.equal(full.label, 'SLA 100% remaining');
+
+  const futureCreated = computeSlaBurndown({ createdAt: created, slaHours: 4, nowMs: createdMs - 60_000 });
+  assert.equal(futureCreated.percentRemaining, 100);
+
+  // Amber zone (25% remaining = 3h elapsed of 4h)
+  const amber = computeSlaBurndown({ createdAt: created, slaHours: 4, nowMs: createdMs + 3 * 3_600_000 });
+  assert.equal(amber.fractionRemaining, 0.25);
+  assert.equal(amber.percentRemaining, 25);
+  assert.equal(amber.state, 'amber');
+
+  // Exactly at the deadline (4h elapsed of 4h = 0%)
+  const exactDeadline = computeSlaBurndown({ createdAt: created, slaHours: 4, nowMs: createdMs + 4 * 3_600_000 });
+  assert.equal(exactDeadline.fractionRemaining, 0);
+  assert.equal(exactDeadline.percentRemaining, 0);
+  assert.equal(exactDeadline.state, 'at-deadline');
+
+  // Past the deadline (6h elapsed of 4h)
+  const breached = computeSlaBurndown({ createdAt: created, slaHours: 4, nowMs: createdMs + 6 * 3_600_000 });
+  assert.equal(breached.fractionRemaining, 0);
+  assert.equal(breached.percentRemaining, 0);
+  assert.equal(breached.state, 'breached');
+
+  // Invalid date / non-positive SLA hours
+  const invalidDate = computeSlaBurndown({ createdAt: 'not-a-date', slaHours: 4, nowMs: createdMs });
+  assert.equal(invalidDate.state, 'invalid');
+  assert.equal(invalidDate.fractionRemaining, 0);
+
+  const zeroHours = computeSlaBurndown({ createdAt: created, slaHours: 0, nowMs: createdMs });
+  assert.equal(zeroHours.state, 'invalid');
+});
+
+test('findSimilarOpenTickets handles empty input, false positives, different locations, and resolved tickets', () => {
+  const sample = [
+    {
+      id: 'G-OPEN-1',
+      title: 'Water cooler leaking near room 214',
+      description: 'Drinking water tastes metallic and floor is wet.',
+      location: 'Nilgiri Hostel - Block A',
+      status: 'Open'
+    },
+    {
+      id: 'G-RES-1',
+      title: 'Wi-Fi router offline in library',
+      description: 'Ethernet and Wi-Fi disconnected.',
+      location: 'Nalanda Central Library',
+      status: 'Resolved'
+    }
+  ];
+
+  // Empty input -> no matches
+  assert.deepEqual(findSimilarOpenTickets({ title: '', description: '', location: '' }, sample), []);
+
+  // Stopwords only / unrelated single keyword in different location -> no false positive
+  assert.deepEqual(
+    findSimilarOpenTickets(
+      { title: 'Broken chair near room', description: 'Chair leg loose since yesterday', location: 'Central Mess Hall' },
+      sample
+    ),
+    []
+  );
+
+  // Single unrelated keyword at different location -> no match
+  assert.deepEqual(
+    findSimilarOpenTickets(
+      { title: 'Water pressure low', description: 'Shower tap slow', location: 'Vindhya Hostel - Wing C' },
+      sample
+    ),
+    []
+  );
+
+  // Different location with >=2 strong domain keyword overlaps -> matches
+  const crossLocMatch = findSimilarOpenTickets(
+    { title: 'Water cooler leaking on first floor', description: 'Cooler dripping onto corridor', location: 'Vindhya Hostel - Wing C' },
+    sample
+  );
+  assert.equal(crossLocMatch.length, 1);
+  assert.equal(crossLocMatch[0].id, 'G-OPEN-1');
+
+  // Same location + 1 domain keyword -> matches
+  const sameLocMatch = findSimilarOpenTickets(
+    { title: 'Water tastes odd', description: 'Needs filter check', location: 'Nilgiri Hostel - Block A' },
+    sample
+  );
+  assert.equal(sameLocMatch.length, 1);
+
+  // Resolved ticket is ignored
+  const resolvedIgnored = findSimilarOpenTickets(
+    { title: 'Wi-Fi router offline', description: 'Library Wi-Fi disconnected', location: 'Nalanda Central Library' },
+    sample
+  );
+  assert.equal(resolvedIgnored.length, 0);
+});
+
+test('predictLocalTriagePreview computes deterministic route, SLA, and similar count', () => {
+  const sample = [
+    {
+      id: 'G-1',
+      title: 'Exposed sparking junction box',
+      description: 'Corridor wire sparks near stairwell',
+      location: 'Nilgiri Hostel - Block A',
+      status: 'Open'
+    }
+  ];
+
+  const preview = predictLocalTriagePreview(
+    {
+      title: 'Sparking wire on 2nd floor',
+      description: 'Junction box keeps sparking',
+      location: 'Nilgiri Hostel - Block A'
+    },
+    sample
+  );
+
+  assert.equal(preview.department, 'Estate & Electrical Maintenance');
+  assert.equal(preview.slaHours, 4);
+  assert.equal(preview.similarCount, 1);
 });
