@@ -154,6 +154,114 @@ test.describe('CampusPulse Role Switch, Sidebar Parity & Micro-Interactions', ()
   });
 });
 
+test.describe('Security, Validation, Fallback & Cross-Module Sync Flows', () => {
+  test('complaint containing <script>alert(1)</script> renders as plain text with no dialog', async ({ page }) => {
+    const dialogs = [];
+    page.on('dialog', async (dialog) => {
+      dialogs.push(dialog.message());
+      await dialog.dismiss();
+    });
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+    await page.route('**/api/ai', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          category: 'IT & Wi-Fi',
+          urgency: 3,
+          sentiment: 'Neutral',
+          reason: 'Safe classification.',
+          source: 'fallback'
+        })
+      });
+    });
+
+    const xssPayload = 'Bug <script>alert(1)</script> check';
+    await page.fill('#grv-title', xssPayload);
+    await page.selectOption('#grv-location', 'Nilgiri Hostel - Block A');
+    await page.fill('#grv-description', 'Testing XSS neutralization with <script>alert(1)</script> inside body.');
+    await page.click('#grv-submit-btn');
+
+    await expect(page.locator('#panel-grievance')).toContainText(xssPayload);
+    expect(dialogs).toEqual([]);
+    const scriptCount = await page.locator('#panel-grievance script').count();
+    expect(scriptCount).toBe(0);
+  });
+
+  test('empty complaint shows validation error without adding a ticket', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+
+    const beforeCount = await page.locator('#panel-grievance .ticket-card').count();
+    await page.click('#grv-submit-btn');
+
+    const formError = page.locator('#grv-form-error');
+    await expect(formError).toBeVisible();
+    await expect(formError).toContainText('between 4 and 160 characters');
+
+    const afterCount = await page.locator('#panel-grievance .ticket-card').count();
+    expect(afterCount).toBe(beforeCount);
+  });
+
+  test('admin publishes a new exam and it appears in the student planner', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+
+    await page.click('#role-admin-btn');
+    await expect(page.locator('html')).toHaveAttribute('data-role', 'admin');
+    await page.click('#tab-calendar');
+    await expect(page.locator('#cal-event-form')).toBeVisible();
+
+    const futureDate = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);
+    await page.fill('#cal-code', 'CS499');
+    await page.fill('#cal-name', 'Distributed Systems');
+    await page.fill('#cal-class', 'B.Tech CSE Sem 5');
+    await page.fill('#cal-date', futureDate);
+    await page.selectOption('#cal-type', 'exam');
+    await page.click('#cal-event-form button[type="submit"]');
+
+    await expect(page.locator('#panel-calendar')).toContainText('CS499');
+    await page.click('#cal-publish-btn');
+    await expect(page.locator('#toast-region [role="status"]')).toContainText('Published');
+
+    await page.click('#role-student-btn');
+    await expect(page.locator('html')).toHaveAttribute('data-role', 'student');
+    await page.click('#tab-planner');
+    await expect(page.locator('#panel-planner')).toContainText('CS499');
+    await expect(page.locator('#panel-planner')).toContainText('Distributed Systems');
+  });
+
+  test('AI shows the fallback state when /api/ai returns 500', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+
+    await page.route('**/api/ai', async (route) => {
+      await route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'Internal server error.' })
+      });
+    });
+
+    await page.fill('#grv-title', 'Water cooler leak on Block A second floor');
+    await page.selectOption('#grv-location', 'Nilgiri Hostel - Block A');
+    await page.fill('#grv-description', 'Drinking water cooler pipe leaking steadily outside room 205.');
+    await page.click('#grv-submit-btn');
+
+    const banner = page.locator('#panel-grievance .panel-highlight[role="status"]');
+    await expect(banner).toBeVisible();
+    await expect(banner).toContainText('Classifier: Rule Fallback');
+  });
+});
+
 test.describe('Responsive Layout Regression Matrix (Both Roles, All Modules)', () => {
   test('all viewports 320-1440px, landscape 667x375, and 200% zoom pass width, overflow, targets, and stacked tables', async ({ page }) => {
     await page.goto('/');
