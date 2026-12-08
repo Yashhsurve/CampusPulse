@@ -142,12 +142,15 @@ function focusViewHeading(tabId) {
   requestAnimationFrame(() => {
     const heading = panel.querySelector('h1');
     if (heading) {
+      if (!heading.hasAttribute('tabindex')) {
+        heading.setAttribute('tabindex', '-1');
+      }
       heading.focus({ preventScroll: false });
     }
   });
 }
 
-function switchTab(nextTab, { focusHeading = true } = {}) {
+function switchTab(nextTab, { focusHeading = true, announceView = false } = {}) {
   const targetBtn = tabButtons.find((btn) => btn.dataset.tab === nextTab && !btn.hidden);
   if (!targetBtn || !panels[nextTab]) return;
 
@@ -172,6 +175,10 @@ function switchTab(nextTab, { focusHeading = true } = {}) {
   });
 
   ensureModuleMounted(nextTab);
+  if (announceView) {
+    const label = targetBtn.getAttribute('aria-label') || nextTab;
+    announce(`${label} view opened.`);
+  }
   if (focusHeading) {
     focusViewHeading(nextTab);
   }
@@ -283,7 +290,7 @@ onRoleChange((role) => {
 
 // Keyboard-accessible tab navigation across visible role tabs
 tabButtons.forEach((btn) => {
-  btn.addEventListener('click', () => switchTab(btn.dataset.tab, { focusHeading: true }));
+  btn.addEventListener('click', () => switchTab(btn.dataset.tab, { focusHeading: true, announceView: true }));
   btn.addEventListener('keydown', (e) => {
     const visibleTabs = getVisibleTabs();
     const idx = visibleTabs.indexOf(btn);

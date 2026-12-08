@@ -260,6 +260,55 @@ test.describe('Security, Validation, Fallback & Cross-Module Sync Flows', () => 
     await expect(banner).toBeVisible();
     await expect(banner).toContainText('Classifier: Rule Fallback');
   });
+
+  test('focus moves to h1[tabindex="-1"] and aria-live announces on every module and role change', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+
+    const announcer = page.locator('#live-announcer');
+
+    // Student module changes
+    for (const [tabId, panelId, expectedText] of [
+      ['#tab-planner', '#panel-planner', 'Study Plan'],
+      ['#tab-attendance', '#panel-attendance', 'Attendance'],
+      ['#tab-analytics', '#panel-analytics', 'Analytics'],
+      ['#tab-grievance', '#panel-grievance', 'Grievances']
+    ]) {
+      await page.click(tabId);
+      const h1 = page.locator(`${panelId} h1`);
+      await expect(h1).toHaveAttribute('tabindex', '-1');
+      await expect(h1).toBeFocused();
+      await expect(announcer).toContainText(expectedText);
+    }
+
+    // Role change -> Admin
+    await page.click('#role-admin-btn');
+    await expect(page.locator('html')).toHaveAttribute('data-role', 'admin');
+    await expect(page.locator('#panel-grievance h1')).toHaveAttribute('tabindex', '-1');
+    await expect(page.locator('#panel-grievance h1')).toBeFocused();
+    await expect(announcer).toContainText('Switched to Admin View');
+
+    // Admin module changes
+    for (const [tabId, panelId, expectedText] of [
+      ['#tab-calendar', '#panel-calendar', 'Academic Calendar'],
+      ['#tab-admin-attendance', '#panel-admin-attendance', 'Attendance Overview'],
+      ['#tab-analytics', '#panel-analytics', 'Analytics']
+    ]) {
+      await page.click(tabId);
+      const h1 = page.locator(`${panelId} h1`);
+      await expect(h1).toHaveAttribute('tabindex', '-1');
+      await expect(h1).toBeFocused();
+      await expect(announcer).toContainText(expectedText);
+    }
+
+    // Role change -> Student
+    await page.click('#role-student-btn');
+    await expect(page.locator('html')).toHaveAttribute('data-role', 'student');
+    await expect(page.locator('#panel-grievance h1')).toBeFocused();
+    await expect(announcer).toContainText('Switched to Student View');
+  });
 });
 
 test.describe('Responsive Layout Regression Matrix (Both Roles, All Modules)', () => {
