@@ -85,3 +85,7 @@ export const AI_LIMITS = {
   MAX_LOCATION_LENGTH: 120,
   MAX_CONTEXT_LENGTH: 2000
 };
+
+/** Single source of truth for Content-Security-Policy across dev-server and Vercel. */
+export const SECURITY_CSP =
+  "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; img-src 'self' data:; font-src 'self' https://fonts.gstatic.com; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'";

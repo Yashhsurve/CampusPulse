@@ -118,7 +118,18 @@ function ensureModuleMounted(tabId) {
   }
 }
 
-function switchTab(nextTab) {
+function focusViewHeading(tabId) {
+  const panel = panels[tabId];
+  if (!panel) return;
+  requestAnimationFrame(() => {
+    const heading = panel.querySelector('h1');
+    if (heading) {
+      heading.focus({ preventScroll: false });
+    }
+  });
+}
+
+function switchTab(nextTab, { focusHeading = true } = {}) {
   const targetBtn = tabButtons.find((btn) => btn.dataset.tab === nextTab && !btn.hidden);
   if (!targetBtn || !panels[nextTab]) return;
 
@@ -143,6 +154,9 @@ function switchTab(nextTab) {
   });
 
   ensureModuleMounted(nextTab);
+  if (focusHeading) {
+    focusViewHeading(nextTab);
+  }
 }
 
 // Role switching
@@ -159,12 +173,12 @@ adminBtn.addEventListener('click', () => {
 onRoleChange((role) => {
   applyRoleChrome(role);
   // Reset to default module for the selected role (Triage Queue for Admin, Grievances for Student)
-  switchTab('grievance');
+  switchTab('grievance', { focusHeading: true });
 });
 
 // Keyboard-accessible tab navigation across visible role tabs
 tabButtons.forEach((btn) => {
-  btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+  btn.addEventListener('click', () => switchTab(btn.dataset.tab, { focusHeading: true }));
   btn.addEventListener('keydown', (e) => {
     const visibleTabs = getVisibleTabs();
     const idx = visibleTabs.indexOf(btn);
@@ -184,7 +198,7 @@ tabButtons.forEach((btn) => {
     if (targetIdx !== null) {
       e.preventDefault();
       const target = visibleTabs[targetIdx];
-      switchTab(target.dataset.tab);
+      switchTab(target.dataset.tab, { focusHeading: false });
       target.focus();
     }
   });
@@ -200,7 +214,7 @@ resetBtn.addEventListener('click', () => {
 // Initialize
 const initialRole = getRole();
 applyRoleChrome(initialRole);
-switchTab('grievance');
+switchTab('grievance', { focusHeading: false });
 
 checkApiHealth().then((health) => {
   if (!aiBadge) return;

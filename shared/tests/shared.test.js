@@ -5,8 +5,18 @@ import { sanitizeText, validateAiRequest } from '../../api/_lib/validate.js';
 import { createRateLimiter } from '../../api/_lib/rate-limit.js';
 import { executeAiTask, clearAiCache, classifyGrievanceByRules } from '../../api/_lib/ai-service.js';
 import { createSeedData } from '../seed.js';
+import { enrichGrievance, detectHotspots } from '../grievance-rules.js';
 import { loadState, saveState, resetDemoData, clearMemoryFallbackForTests } from '../storage.js';
-import { addDaysIso, diffDaysIso, escapeHtml, formatHoursCompact } from '../utils.js';
+import {
+  addDaysIso,
+  clamp,
+  diffDaysIso,
+  escapeHtml,
+  formatDateTime,
+  formatHoursCompact,
+  generateId,
+  toIsoDate
+} from '../utils.js';
 
 test('sanitizeText removes control chars and enforces length limits', () => {
   const dirty = 'Hello\u0000\u0007 World\r\nNext line';
@@ -132,13 +142,44 @@ test('storage persists and resets demo data cleanly', () => {
   assert.ok(reset.grievances.length >= 6);
 });
 
-test('shared utility helpers escape HTML and format dates/durations accurately', () => {
-  assert.equal(escapeHtml('<script>"alert"</script>'), '&lt;script&gt;&quot;alert&quot;&lt;/script&gt;');
+test('escapeHtml neutralizes &, <, >, ", \', backtick, nullish, numbers, and attribute breakouts', () => {
+  assert.equal(escapeHtml('&<>"\'`'), '&amp;&lt;&gt;&quot;&#39;&#96;');
+  assert.equal(escapeHtml(null), '');
+  assert.equal(escapeHtml(undefined), '');
+  assert.equal(escapeHtml(0), '0');
+  assert.equal(escapeHtml(42), '42');
+
+  const payload = '" onmouseover="alert(1)';
+  const attr = `value="${escapeHtml(payload)}"`;
+  assert.equal(attr, 'value="&quot; onmouseover=&quot;alert(1)"');
+  assert.equal(attr.split('"').length - 1, 2); // only the outer opening & closing quotes remain
+});
+
+test('shared utility helpers clamp, generate IDs, and handle valid/invalid dates and durations', () => {
+  assert.equal(clamp(NaN, 1, 5), 1);
+  assert.equal(clamp(10, 1, 5), 5);
+  assert.equal(clamp(-2, 1, 5), 1);
+  assert.match(generateId('GRV'), /^GRV-[A-Z0-9]+$/);
+
+  assert.equal(toIsoDate('invalid-date'), '');
+  assert.equal(toIsoDate(new Date(2026, 11, 8)), '2026-12-08');
+  assert.equal(addDaysIso('bad', 5), '');
   assert.equal(addDaysIso('2026-12-08', 5), '2026-12-13');
+  assert.equal(diffDaysIso('bad', '2026-12-13'), 0);
   assert.equal(diffDaysIso('2026-12-08', '2026-12-13'), 5);
-  assert.equal(formatHoursCompact(26.5), '1d 2h');
+
   assert.equal(formatHoursCompact(0.5), '30m');
+  assert.equal(formatHoursCompact(4), '4h');
+  assert.equal(formatHoursCompact(24), '1d');
+  assert.equal(formatHoursCompact(26.5), '1d 2h');
+  assert.equal(formatDateTime('not-a-date'), 'Unknown');
+  assert.notEqual(formatDateTime('2026-12-08T10:30:00Z'), 'Unknown');
 
   const seed = createSeedData(Date.UTC(2026, 11, 8, 6, 0, 0));
   assert.equal(seed.profile.rollNumber, '23BCS1042');
+
+  const nowMs = Date.UTC(2026, 11, 8, 6, 0, 0);
+  const enriched = seed.grievances.map((g) => enrichGrievance(g, seed.grievances, nowMs));
+  const hotspots = detectHotspots(enriched);
+  assert.ok(hotspots.some((h) => h.activeCount >= 3 && h.location === 'Nilgiri Hostel - Block A' && h.category === 'IT & Wi-Fi'));
 });

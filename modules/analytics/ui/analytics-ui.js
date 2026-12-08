@@ -154,7 +154,7 @@ export function mountAnalyticsModule(container, { announce }) {
     container.innerHTML = `
       <header class="module-header">
         <div class="module-header-copy">
-          <h1 class="page-title">Campus Health &amp; Operations Analytics</h1>
+          <h1 class="page-title" tabindex="-1">Campus Health &amp; Operations Analytics</h1>
           <p>Deterministic Campus Health Score derived from active volume, SLA resolution speed, and recurring hotspots.</p>
         </div>
         <div class="header-actions">

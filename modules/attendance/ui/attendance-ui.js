@@ -42,7 +42,7 @@ export function mountAttendanceModule(container, { announce }) {
     container.innerHTML = `
       <header class="module-header">
         <div class="module-header-copy">
-          <h1 class="page-title">Attendance Guard (${summary.targetPercent}% Rule)</h1>
+          <h1 class="page-title" tabindex="-1">Attendance Guard (${summary.targetPercent}% Rule)</h1>
           <p>Monitor per-course attendance margins with exact classes you can safely skip or must attend consecutively to recover.</p>
         </div>
         <div class="header-actions">

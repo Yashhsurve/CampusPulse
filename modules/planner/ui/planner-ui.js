@@ -57,7 +57,7 @@ export function mountPlannerModule(container, { announce }) {
     container.innerHTML = `
       <header class="module-header">
         <div class="module-header-copy">
-          <h1 class="page-title">Study &amp; Exam Planner</h1>
+          <h1 class="page-title" tabindex="-1">Study &amp; Exam Planner</h1>
           <p>Priority-weighted daily study schedule driven by exam proximity, assignment deadlines, difficulty, and remaining workload.</p>
         </div>
         <div class="header-actions">

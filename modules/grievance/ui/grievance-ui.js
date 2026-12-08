@@ -206,7 +206,7 @@ export function mountGrievanceModule(container, { announce }) {
     container.innerHTML = `
       <header class="module-header">
         <div class="module-header-copy">
-          <h1 class="page-title">Grievance Submission &amp; Triage</h1>
+          <h1 class="page-title" tabindex="-1">Grievance Submission &amp; Triage</h1>
           <p>Report hostel, mess, IT, lab, or campus safety issues. Gemini classifies urgency while deterministic rules route departments and enforce SLAs.</p>
         </div>
         <div class="header-actions">
@@ -435,7 +435,7 @@ export function mountGrievanceModule(container, { announce }) {
     container.innerHTML = `
       <header class="module-header">
         <div class="module-header-copy">
-          <h1 class="page-title">Admin Grievance Triage Queue</h1>
+          <h1 class="page-title" tabindex="-1">Admin Grievance Triage Queue</h1>
           <p>Sorted deterministically by SLA breach state, priority score (Urgency x Safety Risk x Repeat Count), and ticket age.</p>
         </div>
         <div class="header-actions">

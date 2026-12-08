@@ -7,16 +7,17 @@ const HTML_ESCAPE_MAP = {
   '<': '&lt;',
   '>': '&gt;',
   '"': '&quot;',
-  "'": '&#39;'
+  "'": '&#39;',
+  '`': '&#96;'
 };
 
 /**
- * Escape text safely before inserting into HTML templates.
+ * Escape text safely before inserting into HTML templates or quoted attributes.
  * @param {unknown} value
  * @returns {string}
  */
 export function escapeHtml(value) {
-  return String(value ?? '').replace(/[&<>"']/g, (ch) => HTML_ESCAPE_MAP[ch]);
+  return String(value ?? '').replace(/[&<>"'`]/g, (ch) => HTML_ESCAPE_MAP[ch]);
 }
 
 /**

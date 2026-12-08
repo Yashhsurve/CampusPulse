@@ -40,7 +40,7 @@ export function mountCalendarModule(container, { announce }) {
     container.innerHTML = `
       <header class="module-header">
         <div class="module-header-copy">
-          <h1 class="page-title">Academic Calendar &amp; Exam Scheduler</h1>
+          <h1 class="page-title" tabindex="-1">Academic Calendar &amp; Exam Scheduler</h1>
           <p>Manage institutional exam and assignment deadlines, detect class clashes, and publish updates directly to Student Study Planners.</p>
         </div>
         <div class="header-actions">

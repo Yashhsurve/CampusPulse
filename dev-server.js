@@ -3,7 +3,7 @@
  * Serves the static frontend AND runs Vercel /api/* handlers locally
  * without requiring global Vercel CLI installation or external dependencies.
  *
- * Usage: npm run dev
+ * Usage: npm start
  */
 
 import http from 'node:http';
@@ -11,12 +11,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { SECURITY_CSP } from './shared/config.js';
 import aiHandler from './api/ai.js';
 import healthHandler from './api/health.js';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const PORT = Number(process.env.PORT) || 3000;
-const HOST = '127.0.0.1';
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const DEFAULT_PORT = Number(process.env.PORT) || 3000;
+const DEFAULT_HOST = '127.0.0.1';
 const MAX_BODY_BYTES = 64 * 1024;
 
 const MIME_TYPES = {
@@ -52,10 +54,7 @@ function loadDotEnvIfNeeded() {
 }
 
 function applySecurityHeaders(res) {
-  res.setHeader(
-    'Content-Security-Policy',
-    "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; img-src 'self' data:; font-src 'self' https://fonts.gstatic.com; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'"
-  );
+  res.setHeader('Content-Security-Policy', SECURITY_CSP);
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
@@ -119,13 +118,14 @@ function serveStaticFile(reqPath, res) {
   const relative = decodedPath === '/' ? 'index.html' : decodedPath.replace(/^\/+/, '');
   const normalized = path.posix.normalize(relative);
 
-  // Block path traversal, dotfiles (.env, .git), server code (api/), and non-public root configs
   if (
     normalized.startsWith('..') ||
     normalized.split('/').some((seg) => seg.startsWith('.')) ||
     normalized.startsWith('api/') ||
+    normalized.startsWith('scripts/') ||
     normalized === 'dev-server.js' ||
-    normalized === 'package.json'
+    normalized === 'package.json' ||
+    normalized === 'package-lock.json'
   ) {
     res.statusCode = 403;
     res.end('Forbidden');
@@ -151,41 +151,58 @@ function serveStaticFile(reqPath, res) {
   fs.createReadStream(filePath).pipe(res);
 }
 
-loadDotEnvIfNeeded();
-
-const server = http.createServer(async (req, res) => {
-  applySecurityHeaders(res);
-  attachVercelResponseHelpers(res);
-
-  const url = new URL(req.url || '/', `http://${HOST}:${PORT}`);
-  const pathname = url.pathname;
-
-  if (pathname === '/api/health') {
-    res.setHeader('Cache-Control', 'no-store');
-    return healthHandler(req, res);
+/**
+ * Create the local HTTP server instance (usable by CLI or integration tests).
+ */
+export function createAppServer({ loadEnv = true } = {}) {
+  if (loadEnv) {
+    loadDotEnvIfNeeded();
   }
 
-  if (pathname === '/api/ai') {
-    res.setHeader('Cache-Control', 'no-store');
-    if (req.method === 'POST') {
-      try {
-        req.body = await readJsonBody(req);
-      } catch (err) {
-        const status = err.message === 'PAYLOAD_TOO_LARGE' ? 413 : 400;
-        return res.status(status).json({ error: err.message === 'PAYLOAD_TOO_LARGE' ? 'Request payload too large.' : 'Invalid JSON body.' });
-      }
+  return http.createServer(async (req, res) => {
+    applySecurityHeaders(res);
+    attachVercelResponseHelpers(res);
+
+    const url = new URL(req.url || '/', `http://${DEFAULT_HOST}:${DEFAULT_PORT}`);
+    const pathname = url.pathname;
+
+    if (pathname === '/api/health') {
+      res.setHeader('Cache-Control', 'no-store');
+      return healthHandler(req, res);
     }
-    return aiHandler(req, res);
-  }
 
-  if (req.method !== 'GET' && req.method !== 'HEAD') {
-    res.statusCode = 405;
-    return res.end('Method not allowed');
-  }
+    if (pathname === '/api/ai') {
+      res.setHeader('Cache-Control', 'no-store');
+      if (req.method === 'POST') {
+        try {
+          req.body = await readJsonBody(req);
+        } catch (err) {
+          const status = err.message === 'PAYLOAD_TOO_LARGE' ? 413 : 400;
+          return res
+            .status(status)
+            .json({ error: err.message === 'PAYLOAD_TOO_LARGE' ? 'Request payload too large.' : 'Invalid JSON body.' });
+        }
+      }
+      return aiHandler(req, res);
+    }
 
-  return serveStaticFile(pathname, res);
-});
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      res.statusCode = 405;
+      return res.end('Method not allowed');
+    }
 
-server.listen(PORT, HOST, () => {
-  console.log(`CampusPulse local server running at http://localhost:${PORT}`);
-});
+    return serveStaticFile(pathname, res);
+  });
+}
+
+const isMainEntry =
+  typeof process !== 'undefined' &&
+  process.argv[1] &&
+  path.resolve(process.argv[1]) === path.resolve(__filename);
+
+if (isMainEntry) {
+  const server = createAppServer();
+  server.listen(DEFAULT_PORT, DEFAULT_HOST, () => {
+    console.log(`CampusPulse local server running at http://localhost:${DEFAULT_PORT}`);
+  });
+}

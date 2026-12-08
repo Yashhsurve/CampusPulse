@@ -62,7 +62,7 @@ export function mountAttendanceOverviewModule(container, { announce }) {
     container.innerHTML = `
       <header class="module-header">
         <div class="module-header-copy">
-          <h1 class="page-title">Cohort Attendance Overview</h1>
+          <h1 class="page-title" tabindex="-1">Cohort Attendance Overview</h1>
           <p>Monitor cohort-wide attendance across ${summary.totalStudents} synthetic students, spot low-average courses, and export at-risk rosters.</p>
         </div>
         <div class="header-actions">

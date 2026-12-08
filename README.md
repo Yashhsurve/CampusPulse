@@ -92,7 +92,7 @@ Modules **never import each other**; they communicate strictly via `/shared/stor
 - **Strict Security Headers (`vercel.json` & `dev-server.js`):** Strict `Content-Security-Policy` (`default-src 'self'`, `script-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`, Google Fonts explicitly scoped to `fonts.googleapis.com` and `fonts.gstatic.com`), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, `Strict-Transport-Security`, and `Cache-Control: no-store` on `/api/*`.
 - **Server Input & Prompt-Injection Hardening:** Strict method checks, `16 KB` body cap, `25 req/min` IP rate limit, control-character stripping, length limits, `<untrusted_user_data>` delimiters, strict enum validation on Gemini JSON outputs, and generic `500` error responses with no stack traces.
 - **XSS, CSV & Storage Protection:** All dynamic UI text passes through `escapeHtml()`; CSV cells starting with `=`, `+`, `-`, `@` are prefixed with `'`; `localStorage` data is structurally validated by `isValidPersistedState()` on load and resets cleanly if corrupted.
-- **Zero Runtime Dependencies:** `0` third-party npm runtime dependencies (`npm audit` not needed for runtime packages).
+- **Zero Runtime Dependencies:** `0` third-party npm runtime dependencies (`package-lock.json` included; `npm audit` reports `0 vulnerabilities`).
 
 ---
 
@@ -100,7 +100,7 @@ Modules **never import each other**; they communicate strictly via `/shared/stor
 
 - Semantic landmarks (`<aside>`, `<main>`, `<footer>`, `<header>`), working skip link (`#main-content`), single `<h1>` per active view with `h1 -> h2 -> h3` hierarchy.
 - Programmatic `<label for="...">` on every input, `aria-describedby` linking inputs to hints/validation alerts, and `aria-live` regions for dynamic triage previews and announcements.
-- Keyboard-navigable tabs (`ArrowLeft`/`ArrowRight`/`ArrowUp`/`ArrowDown`/`Home`/`End`), `aria-current="page"` on active tab, keyboard-focusable priority formula tooltips, `>=44px` mobile touch targets, `prefers-reduced-motion` support, AA-verified contrast pairs, and data-table alternatives for all charts.
+- Keyboard-navigable tabs (`ArrowLeft`/`ArrowRight`/`ArrowUp`/`ArrowDown`/`Home`/`End`), `aria-current="page"` on active tab, focus transfer to the new view's `<h1>` on view/module/role switches, keyboard-focusable priority formula tooltips, `>=44px` mobile touch targets, `prefers-reduced-motion` support, computed WCAG AA contrast pairs, and data-table alternatives for all charts.
 
 ---
 
@@ -120,10 +120,12 @@ Modules **never import each other**; they communicate strictly via `/shared/stor
 
 ### Lint & Tests
 ```bash
-npm run lint           # Static syntax, sink, secret & module-boundary check (37 JS files)
-npm test               # Full unit test suite (49 tests, 0 failures)
-npm run test:coverage  # Node built-in test runner with coverage report (95.02% line coverage)
+npm run lint           # Static syntax, sink, secret & module-boundary check (38 JS files)
+npm test               # Unit & server-integration suite (52 tests, 0 failures)
+npm run test:coverage  # Node built-in test runner with coverage report (94.12% line coverage)
 ```
+
+> **Test Scope Note:** Automated tests cover all pure module logic, shared utilities, server API handlers, CSP parity, and local HTTP integration. The browser UI layer (`modules/*/ui/*.js`, `app.js`, `styles.css`) is verified manually and not by automated browser/DOM tests.
 
 ### Vercel Deployment
 1. Push repository to GitHub/GitLab/Bitbucket.
@@ -150,3 +152,4 @@ npm run test:coverage  # Node built-in test runner with coverage report (95.02% 
 - **Demo Role Toggle (Not Real Authentication):** Switching between Student and Admin is a client-side UI demonstration toggle (`data-role`), not authenticated RBAC or server-enforced authorization.
 - **In-Memory Serverless Cache & Rate Limit:** Per-IP rate limiting (`25 req/min`) and AI caching (`10 min` TTL) live in serverless function memory and reset on cold starts or across parallel instances.
 - **Synthetic Data:** All campus tickets, schedules, and the 48-student cohort (`23BCS1001`–`23BCS1048`) are synthetic demo data.
+- **Manual UI Verification:** Automated `node --test` coverage applies to logic, shared, API, and server-integration code; browser UI rendering and keyboard flows are verified manually rather than by automated E2E tests.
