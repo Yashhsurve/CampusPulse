@@ -246,3 +246,74 @@ export function logSubjectProgress(subjects = [], subjectId, deltaHours = 1) {
     return { ...s, completedHours: next };
   });
 }
+
+/**
+ * Deterministically merge admin-published calendar events into student planner subjects
+ * without losing student-entered subjects or completed hours.
+ */
+export function syncAdminPublishedEvents(subjects = [], publishedEvents = []) {
+  const byCode = new Map();
+  for (const ev of Array.isArray(publishedEvents) ? publishedEvents : []) {
+    if (!ev || !ev.subjectCode || !ev.date) continue;
+    const code = String(ev.subjectCode).trim().toUpperCase();
+    if (!byCode.has(code)) {
+      byCode.set(code, {
+        code,
+        name: ev.subjectName || code,
+        examDate: '',
+        deadlineDate: ''
+      });
+    }
+    const entry = byCode.get(code);
+    if (ev.type === 'exam') {
+      entry.examDate = !entry.examDate || ev.date < entry.examDate ? ev.date : entry.examDate;
+    } else if (ev.type === 'assignment') {
+      entry.deadlineDate = !entry.deadlineDate || ev.date < entry.deadlineDate ? ev.date : entry.deadlineDate;
+    }
+  }
+
+  const seenCodes = new Set();
+  const nextSubjects = [];
+
+  for (const subj of subjects) {
+    const code = String(subj.code || '').trim().toUpperCase();
+    const adminInfo = byCode.get(code);
+    if (subj.isAdminOnly && !adminInfo) {
+      continue;
+    }
+    seenCodes.add(code);
+    if (adminInfo) {
+      nextSubjects.push({
+        ...subj,
+        examDate: adminInfo.examDate || subj.examDate,
+        deadlineDate: adminInfo.deadlineDate || subj.deadlineDate,
+        publishedByAdmin: true
+      });
+    } else {
+      nextSubjects.push({
+        ...subj,
+        publishedByAdmin: false
+      });
+    }
+  }
+
+  for (const [code, adminInfo] of byCode.entries()) {
+    if (seenCodes.has(code)) continue;
+    const examDate = adminInfo.examDate || adminInfo.deadlineDate;
+    const deadlineDate = adminInfo.deadlineDate || adminInfo.examDate;
+    nextSubjects.push({
+      id: `ADM-${code}`,
+      code,
+      name: adminInfo.name,
+      examDate,
+      deadlineDate,
+      difficulty: 4,
+      estimatedHours: 10,
+      completedHours: 0,
+      publishedByAdmin: true,
+      isAdminOnly: true
+    });
+  }
+
+  return nextSubjects;
+}

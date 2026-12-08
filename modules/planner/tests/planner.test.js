@@ -6,8 +6,10 @@ import {
   computeSubjectPriority,
   generateStudyPlan,
   toggleMissedDate,
-  logSubjectProgress
+  logSubjectProgress,
+  syncAdminPublishedEvents
 } from '../logic/planner-logic.js';
+import { createEventBus } from '../../../shared/event-bus.js';
 
 test('validateSubjectInput enforces valid dates, difficulty, and hour bounds', () => {
   assert.equal(
@@ -152,4 +154,61 @@ test('logSubjectProgress increments completedHours clamped to estimatedHours', (
     3
   );
   assert.equal(updated[0].completedHours, 10);
+});
+
+test('planner updates and re-plans via event bus when admin publishes calendar events', () => {
+  const bus = createEventBus();
+  let plannerSubjects = [
+    {
+      id: 'SUB-1',
+      code: 'CS301',
+      name: 'DBMS',
+      examDate: '2026-12-20',
+      deadlineDate: '2026-12-18',
+      difficulty: 4,
+      estimatedHours: 8,
+      completedHours: 2
+    }
+  ];
+
+  bus.subscribe('calendar:published', ({ events }) => {
+    plannerSubjects = syncAdminPublishedEvents(plannerSubjects, events);
+  });
+
+  bus.publish('calendar:published', {
+    events: [
+      {
+        id: 'CAL-1',
+        subjectCode: 'CS301',
+        subjectName: 'DBMS',
+        date: '2026-12-11',
+        type: 'exam'
+      },
+      {
+        id: 'CAL-2',
+        subjectCode: 'CS309',
+        subjectName: 'Distributed Systems',
+        date: '2026-12-10',
+        type: 'exam'
+      }
+    ]
+  });
+
+  assert.equal(plannerSubjects.length, 2);
+  const cs301 = plannerSubjects.find((s) => s.code === 'CS301');
+  const cs309 = plannerSubjects.find((s) => s.code === 'CS309');
+  assert.equal(cs301.publishedByAdmin, true);
+  assert.equal(cs301.examDate, '2026-12-11');
+  assert.equal(cs301.completedHours, 2); // student progress preserved
+  assert.equal(cs309.publishedByAdmin, true);
+  assert.equal(cs309.examDate, '2026-12-10');
+
+  // Re-plan puts nearest admin-published exam CS309 on Day 1
+  const plan = generateStudyPlan({
+    subjects: plannerSubjects,
+    dailyHours: 4,
+    startDate: '2026-12-08',
+    horizonDays: 5
+  });
+  assert.ok(plan.days[0].blocks.some((b) => b.code === 'CS309'));
 });

@@ -296,6 +296,105 @@ export function createSeedData(referenceNow = Date.now()) {
         purpose: 'Placement Coding Mock Test',
         bookedBy: '23BCS1042'
       }
-    ]
+    ],
+    attendanceCohort: createDeterministicCohortSeed(),
+    academicCalendar: [
+      {
+        id: 'CAL-201',
+        subjectCode: 'CS302',
+        subjectName: 'Operating Systems',
+        className: 'B.Tech CSE Sem 5',
+        date: addDaysIso(today, 6),
+        type: 'exam',
+        weight: 3
+      },
+      {
+        id: 'CAL-202',
+        subjectCode: 'CS301',
+        subjectName: 'Database Management Systems',
+        className: 'B.Tech CSE Sem 5',
+        date: addDaysIso(today, 9),
+        type: 'exam',
+        weight: 3
+      },
+      {
+        id: 'CAL-203',
+        subjectCode: 'CS301',
+        subjectName: 'Database Management Systems',
+        className: 'B.Tech CSE Sem 5',
+        date: addDaysIso(today, 4),
+        type: 'assignment',
+        weight: 1
+      },
+      {
+        id: 'CAL-204',
+        subjectCode: 'CS303',
+        subjectName: 'Computer Networks',
+        className: 'B.Tech CSE Sem 5',
+        date: addDaysIso(today, 12),
+        type: 'exam',
+        weight: 3
+      },
+      {
+        id: 'CAL-205',
+        subjectCode: 'CS304',
+        subjectName: 'Theory of Computation',
+        className: 'B.Tech CSE Sem 5',
+        date: addDaysIso(today, 12),
+        type: 'exam',
+        weight: 3
+      }
+    ],
+    publishedCalendarEvents: []
   };
+}
+
+/**
+ * Generate a deterministic 48-student synthetic cohort (roll numbers only, no names)
+ * across 5 subjects using a fixed-seed linear congruential generator.
+ */
+export function createDeterministicCohortSeed() {
+  const subjects = [
+    { code: 'CS301', name: 'Database Management Systems', conducted: 34, baseRate: 0.82 },
+    { code: 'CS302', name: 'Operating Systems', conducted: 32, baseRate: 0.72 },
+    { code: 'CS303', name: 'Computer Networks', conducted: 33, baseRate: 0.79 },
+    { code: 'CS304', name: 'Theory of Computation', conducted: 30, baseRate: 0.69 },
+    { code: 'CS305', name: 'Software Engineering Lab', conducted: 16, baseRate: 0.86 }
+  ];
+
+  let state = 20261208;
+  const nextRand = () => {
+    state = (Math.imul(1664525, state) + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+
+  const students = [];
+  for (let i = 1; i <= 48; i += 1) {
+    const rollNumber = `23BCS${String(1000 + i)}`;
+    // Designate intentional at-risk cohort slice (every 4th student + low tail)
+    const studentBias = i % 5 === 0 ? -0.17 : i % 7 === 0 ? -0.11 : (nextRand() - 0.45) * 0.14;
+
+    const records = subjects.map((subj) => {
+      // Ensure one student hits exactly 75% on CS302 (24/32) and CS305 (12/16)
+      if (i === 4 && subj.code === 'CS302') {
+        return { subjectCode: subj.code, subjectName: subj.name, attended: 24, conducted: 32 };
+      }
+      if (i === 4 && subj.code === 'CS305') {
+        return { subjectCode: subj.code, subjectName: subj.name, attended: 12, conducted: 16 };
+      }
+      const jitter = (nextRand() - 0.5) * 0.14;
+      const rate = Math.min(0.98, Math.max(0.42, subj.baseRate + studentBias + jitter));
+      const attended = Math.min(subj.conducted, Math.max(0, Math.round(subj.conducted * rate)));
+      return {
+        subjectCode: subj.code,
+        subjectName: subj.name,
+        attended,
+        conducted: subj.conducted
+      };
+    });
+
+    students.push({ rollNumber, records });
+  }
+
+  return students;
 }

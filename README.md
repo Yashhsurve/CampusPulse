@@ -74,7 +74,8 @@ npm run test:phase3
 
 ## Current Scope & Limitations
 
-- **Implemented (Phases 0-3):** Shared shell, role switching, seed data + `localStorage` persistence, rate-limited & cached `/api/ai` service with fallback, Grievance Triage, Study & Exam Planner, Attendance Guard (75% rule), and Admin Analytics with accessible SVG + table views.
+- **Implemented (Phases 0-3 + Admin Suite):** Shared shell with Student/Admin themes (`data-role`), role switching, seed data + `localStorage` persistence, decoupled event bus (`/shared/event-bus.js`), rate-limited & cached `/api/ai` service with fallback, Grievance Triage (with SLA burn-down bar, live local preview, KPI filters, quick location chips), Study & Exam Planner (listening to admin-published calendar events), Attendance Guard (75% rule), Admin Academic Calendar (clash detection, rolling 7-day workload & crunch-week detection, publish flow), Admin Attendance Overview (48-student deterministic cohort, formula-safe CSV export, AI reminder draft preview), and Admin Analytics.
+- **Demo Role Toggle (Not Real Authentication):** The Student/Admin role switch is a client-side demo perspective toggle stored in `localStorage` (`data-role`), not real authentication or server-enforced authorization.
 - **Planned (Phase 4):** Room/Lab Booking with conflict detection and Grounded Ask Campus Assistant.
 - **Persistence:** By design, there is no database; demo data is seeded in the browser and user edits persist per browser in `localStorage` (resettable via **Reset Demo Data**).
 - **In-Memory Rate Limit & Cache:** Serverless rate limiting and AI response caching are per-instance in memory and reset on cold starts.

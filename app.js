@@ -5,18 +5,23 @@ import { mountGrievanceModule } from './modules/grievance/ui/grievance-ui.js';
 import { mountPlannerModule } from './modules/planner/ui/planner-ui.js';
 import { mountAttendanceModule } from './modules/attendance/ui/attendance-ui.js';
 import { mountAnalyticsModule } from './modules/analytics/ui/analytics-ui.js';
+import { mountCalendarModule } from './modules/calendar/ui/calendar-ui.js';
+import { mountAttendanceOverviewModule } from './modules/attendance-overview/ui/attendance-overview-ui.js';
 
 const tabButtons = Array.from(document.querySelectorAll('.nav-tab'));
 const panels = {
   grievance: document.getElementById('panel-grievance'),
   planner: document.getElementById('panel-planner'),
   attendance: document.getElementById('panel-attendance'),
+  calendar: document.getElementById('panel-calendar'),
+  'admin-attendance': document.getElementById('panel-admin-attendance'),
   analytics: document.getElementById('panel-analytics')
 };
 
 const announcer = document.getElementById('live-announcer');
 const studentBtn = document.getElementById('role-student-btn');
 const adminBtn = document.getElementById('role-admin-btn');
+const adminModeBadge = document.getElementById('admin-mode-badge');
 const resetBtn = document.getElementById('reset-demo-btn');
 const aiBadge = document.getElementById('ai-mode-badge');
 
@@ -31,7 +36,58 @@ function announce(message) {
   });
 }
 
+function getVisibleTabs() {
+  return tabButtons.filter((btn) => !btn.hidden);
+}
+
+function applyRoleChrome(role) {
+  const isAdmin = role === ROLES.ADMIN;
+  document.documentElement.setAttribute('data-role', role);
+
+  studentBtn.setAttribute('aria-pressed', String(!isAdmin));
+  adminBtn.setAttribute('aria-pressed', String(isAdmin));
+
+  if (adminModeBadge) {
+    adminModeBadge.hidden = !isAdmin;
+  }
+
+  // Update nav visibility and role-specific labels
+  tabButtons.forEach((btn) => {
+    const allowedRoles = (btn.dataset.roles || '').split(',');
+    const visible = allowedRoles.includes(role);
+    btn.hidden = !visible;
+
+    if (btn.dataset.tab === 'grievance') {
+      const label = btn.querySelector('.nav-label');
+      if (label) {
+        label.textContent = isAdmin ? 'Triage Queue' : 'Grievances';
+      }
+    }
+  });
+
+  // Security & isolation: Student role must never render admin panels
+  if (!isAdmin) {
+    if (panels.calendar) {
+      panels.calendar.innerHTML = '';
+      panels.calendar.hidden = true;
+    }
+    if (panels['admin-attendance']) {
+      panels['admin-attendance'].innerHTML = '';
+      panels['admin-attendance'].hidden = true;
+    }
+    delete mountedModules.calendar;
+    delete mountedModules['admin-attendance'];
+  }
+}
+
 function ensureModuleMounted(tabId) {
+  const role = getRole();
+
+  // Guard against rendering admin-only panels while in student mode
+  if (role !== ROLES.ADMIN && (tabId === 'calendar' || tabId === 'admin-attendance')) {
+    return;
+  }
+
   if (mountedModules[tabId]) {
     mountedModules[tabId].refresh();
     return;
@@ -49,17 +105,27 @@ function ensureModuleMounted(tabId) {
     mountedModules.attendance = mountAttendanceModule(panels.attendance, { announce });
     return;
   }
+  if (tabId === 'calendar') {
+    mountedModules.calendar = mountCalendarModule(panels.calendar, { announce });
+    return;
+  }
+  if (tabId === 'admin-attendance') {
+    mountedModules['admin-attendance'] = mountAttendanceOverviewModule(panels['admin-attendance'], { announce });
+    return;
+  }
   if (tabId === 'analytics') {
     mountedModules.analytics = mountAnalyticsModule(panels.analytics, { announce });
   }
 }
 
 function switchTab(nextTab) {
-  if (!panels[nextTab]) return;
+  const targetBtn = tabButtons.find((btn) => btn.dataset.tab === nextTab && !btn.hidden);
+  if (!targetBtn || !panels[nextTab]) return;
+
   activeTab = nextTab;
 
   tabButtons.forEach((btn) => {
-    const isSelected = btn.dataset.tab === nextTab;
+    const isSelected = btn.dataset.tab === nextTab && !btn.hidden;
     btn.setAttribute('aria-selected', String(isSelected));
     btn.setAttribute('tabindex', isSelected ? '0' : '-1');
     if (isSelected) {
@@ -70,18 +136,13 @@ function switchTab(nextTab) {
   });
 
   Object.entries(panels).forEach(([key, panel]) => {
+    if (!panel) return;
     const isVisible = key === nextTab;
     panel.hidden = !isVisible;
     panel.classList.toggle('is-active', isVisible);
   });
 
   ensureModuleMounted(nextTab);
-}
-
-function updateRoleButtons(role) {
-  const isStudent = role === ROLES.STUDENT;
-  studentBtn.setAttribute('aria-pressed', String(isStudent));
-  adminBtn.setAttribute('aria-pressed', String(!isStudent));
 }
 
 // Role switching
@@ -96,34 +157,33 @@ adminBtn.addEventListener('click', () => {
 });
 
 onRoleChange((role) => {
-  updateRoleButtons(role);
-  if (role === ROLES.ADMIN && activeTab === 'grievance') {
-    mountedModules.grievance?.refresh();
-  } else if (role === ROLES.ADMIN && activeTab !== 'analytics' && activeTab !== 'grievance') {
-    switchTab('analytics');
-  } else {
-    mountedModules[activeTab]?.refresh();
-  }
+  applyRoleChrome(role);
+  // Reset to default module for the selected role (Triage Queue for Admin, Grievances for Student)
+  switchTab('grievance');
 });
 
-// Keyboard-accessible tab navigation across sidebar, top bar, and mobile bottom bar
-tabButtons.forEach((btn, idx) => {
+// Keyboard-accessible tab navigation across visible role tabs
+tabButtons.forEach((btn) => {
   btn.addEventListener('click', () => switchTab(btn.dataset.tab));
   btn.addEventListener('keydown', (e) => {
+    const visibleTabs = getVisibleTabs();
+    const idx = visibleTabs.indexOf(btn);
+    if (idx === -1) return;
+
     let targetIdx = null;
     if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
-      targetIdx = (idx + 1) % tabButtons.length;
+      targetIdx = (idx + 1) % visibleTabs.length;
     } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
-      targetIdx = (idx - 1 + tabButtons.length) % tabButtons.length;
+      targetIdx = (idx - 1 + visibleTabs.length) % visibleTabs.length;
     } else if (e.key === 'Home') {
       targetIdx = 0;
     } else if (e.key === 'End') {
-      targetIdx = tabButtons.length - 1;
+      targetIdx = visibleTabs.length - 1;
     }
 
     if (targetIdx !== null) {
       e.preventDefault();
-      const target = tabButtons[targetIdx];
+      const target = visibleTabs[targetIdx];
       switchTab(target.dataset.tab);
       target.focus();
     }
@@ -138,7 +198,8 @@ resetBtn.addEventListener('click', () => {
 });
 
 // Initialize
-updateRoleButtons(getRole());
+const initialRole = getRole();
+applyRoleChrome(initialRole);
 switchTab('grievance');
 
 checkApiHealth().then((health) => {

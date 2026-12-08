@@ -9,6 +9,7 @@
   --bg-surface: #FFFFFF;
   --bg-subtle: #F2F0EA;
   --sidebar-bg: #141923;
+  --sidebar-subbar: #1C2331;
   --sidebar-hover: rgba(255, 255, 255, 0.06);
   --sidebar-border: rgba(255, 255, 255, 0.12);
 
@@ -20,8 +21,20 @@
   --border-hairline: #E2DFD7;
   --border-strong: #CBC6BC;
 
-  /* Semantic & Accent Colors (verified AA contrast pairs) */
-  --accent-amber: #D97706; /* Active indicators, logo mark & non-text accents only */
+  /* Role-Driven Accent Variables (Student defaults) */
+  --accent-amber: #D97706;
+  --accent-sidebar: #D97706;
+  --accent-on-light: #D97706;
+  --focus-ring: #D97706;
+  --btn-primary-bg: #141923;
+  --btn-primary-hover: #232C3D;
+  --btn-primary-border-hover: #D97706;
+  --kpi-active-border: #141923;
+  --admin-badge-bg: rgba(43, 184, 200, 0.18);
+  --admin-badge-border: #2BB8C8;
+  --admin-badge-text: #E6FAFC;
+
+  /* Semantic Status Colors (never used as role accent) */
   --crimson: #B91C1C;
   --crimson-bg: #FEF2F2;
   --crimson-border: #FECACA;
@@ -52,6 +65,19 @@
   --transition-fast: 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
+/* Admin Theme: override ONLY CSS variables */
+[data-role="admin"] {
+  --sidebar-bg: #0F1C24;
+  --sidebar-subbar: #162833;
+  --accent-sidebar: #2BB8C8;
+  --accent-on-light: #0E7490;
+  --focus-ring: #0E7490;
+  --btn-primary-bg: #0F1C24;
+  --btn-primary-hover: #0E7490;
+  --btn-primary-border-hover: #0E7490;
+  --kpi-active-border: #0E7490;
+}
+
 /* ==========================================================================
    Reset & Base
    ========================================================================== */
@@ -74,9 +100,17 @@ body {
   overflow-x: clip;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 :focus-visible {
-  outline: 2px solid var(--accent-amber);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
+}
+
+.sidebar :focus-visible {
+  outline-color: var(--accent-sidebar);
 }
 
 .sr-only {
@@ -141,6 +175,14 @@ body {
   border-bottom: 1px solid var(--sidebar-border);
 }
 
+.brand-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .brand {
   display: flex;
   align-items: center;
@@ -154,9 +196,24 @@ body {
   width: 34px;
   height: 34px;
   border-radius: var(--radius-control);
-  background-color: var(--accent-amber);
+  background-color: var(--accent-sidebar);
   color: var(--sidebar-bg);
   flex-shrink: 0;
+}
+
+.admin-mode-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: var(--admin-badge-bg);
+  border: 1px solid var(--admin-badge-border);
+  color: var(--admin-badge-text);
+  white-space: nowrap;
 }
 
 .brand-text {
@@ -252,12 +309,12 @@ body {
 
 .nav-tab[aria-selected="true"] {
   background: rgba(255, 255, 255, 0.07);
-  border-left-color: var(--accent-amber);
+  border-left-color: var(--accent-sidebar);
   color: #FFFFFF;
 }
 
 .nav-tab[aria-selected="true"] .nav-icon {
-  color: var(--accent-amber);
+  color: var(--accent-sidebar);
 }
 
 .nav-icon {
@@ -460,8 +517,8 @@ button.kpi-btn:hover {
 }
 
 button.kpi-btn[aria-pressed="true"] {
-  border-color: var(--ink-primary);
-  box-shadow: inset 0 3px 0 0 var(--accent-amber), inset 0 0 0 1px var(--ink-primary);
+  border-color: var(--kpi-active-border);
+  box-shadow: inset 0 3px 0 0 var(--accent-on-light), inset 0 0 0 1px var(--kpi-active-border);
 }
 
 .kpi-head {
@@ -519,7 +576,7 @@ button.kpi-btn[aria-pressed="true"] {
 }
 
 .panel-highlight {
-  border-left: 3px solid var(--accent-amber);
+  border-left: 3px solid var(--accent-on-light);
   background: var(--bg-surface);
   margin-bottom: 18px;
 }
@@ -675,7 +732,7 @@ textarea:hover {
 .triage-preview-strip {
   background: var(--bg-canvas);
   border: 1px solid var(--border);
-  border-left: 3px solid var(--accent-amber);
+  border-left: 3px solid var(--accent-on-light);
   border-radius: var(--radius-control);
   padding: 10px 12px;
   display: flex;
@@ -772,14 +829,14 @@ textarea:hover {
 }
 
 .btn-primary {
-  background: var(--ink-primary);
+  background: var(--btn-primary-bg);
   color: #FFFFFF;
 }
 
 .btn-primary:hover:not(:disabled),
 .btn-primary:focus-visible:not(:disabled) {
-  background: #232C3D;
-  border-color: var(--accent-amber);
+  background: var(--btn-primary-hover);
+  border-color: var(--btn-primary-border-hover);
 }
 
 .btn-secondary {
@@ -1149,6 +1206,48 @@ textarea:hover {
   height: auto;
 }
 
+/* Subject Attendance Distribution Bar */
+.dist-cell {
+  min-width: 190px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.dist-bar {
+  display: flex;
+  height: 8px;
+  width: 100%;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--border);
+}
+
+.dist-seg {
+  height: 100%;
+}
+
+.dist-high {
+  background-color: var(--forest);
+}
+
+.dist-mid {
+  background-color: var(--accent-amber);
+}
+
+.dist-low {
+  background-color: var(--crimson);
+}
+
+.dist-text {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
 /* ==========================================================================
    Utilities & Footer
    ========================================================================== */
@@ -1278,7 +1377,7 @@ textarea:hover {
 
   .nav-tab[aria-selected="true"] {
     border-left-color: transparent;
-    border-bottom-color: var(--accent-amber);
+    border-bottom-color: var(--accent-sidebar);
   }
 
   .main-area {
@@ -1323,23 +1422,44 @@ textarea:hover {
     display: none;
   }
 
+  .brand-row {
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+
+  .brand {
+    gap: 7px;
+  }
+
+  .brand-title {
+    font-size: 14px;
+  }
+
+  .admin-mode-badge {
+    font-size: 9px;
+    padding: 2px 5px;
+    letter-spacing: 0.04em;
+  }
+
   .brand-mark {
-    width: 32px;
-    height: 32px;
+    width: 30px;
+    height: 30px;
   }
 
   .role-switch {
     min-width: 0;
+    flex-shrink: 0;
   }
 
   .role-btn {
-    min-height: 44px;
-    padding: 8px 12px;
+    min-height: 40px;
+    padding: 6px 9px;
+    font-size: 12px;
   }
 
   .sidebar-footer {
     order: 2;
-    background: #1C2331;
+    background: var(--sidebar-subbar);
     color: #FFFFFF;
     padding: 8px 14px;
     display: flex;
@@ -1431,7 +1551,7 @@ textarea:hover {
 
   .nav-tab[aria-selected="true"] {
     border-left-color: transparent;
-    border-bottom-color: var(--accent-amber);
+    border-bottom-color: var(--accent-sidebar);
   }
 
   .nav-label {

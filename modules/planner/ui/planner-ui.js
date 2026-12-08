@@ -1,11 +1,13 @@
 import { loadState, updateStateSlice } from '../../../shared/storage.js';
+import { appEventBus } from '../../../shared/event-bus.js';
 import { callSharedAi } from '../../../shared/ai-client.js';
 import { escapeHtml, generateId, toIsoDate } from '../../../shared/utils.js';
 import {
   validateSubjectInput,
   generateStudyPlan,
   toggleMissedDate,
-  logSubjectProgress
+  logSubjectProgress,
+  syncAdminPublishedEvents
 } from '../logic/planner-logic.js';
 
 const ICONS = {
@@ -22,8 +24,23 @@ export function mountPlannerModule(container, { announce }) {
   let aiTip = '';
   let loadingTip = false;
 
-  function render() {
+  function syncPublishedIfNeeded(publishedEvents) {
     const state = loadState();
+    const eventsToSync = Array.isArray(publishedEvents)
+      ? publishedEvents
+      : state.publishedCalendarEvents || [];
+    if (eventsToSync.length === 0 && !state.planner.subjects.some((s) => s.publishedByAdmin)) {
+      return state;
+    }
+    const synced = syncAdminPublishedEvents(state.planner.subjects, eventsToSync);
+    if (JSON.stringify(synced) !== JSON.stringify(state.planner.subjects)) {
+      return updateStateSlice('planner', (p) => ({ ...p, subjects: synced }));
+    }
+    return state;
+  }
+
+  function render() {
+    const state = syncPublishedIfNeeded();
     const planner = state.planner;
     const startDate = planner.startDate || toIsoDate();
     const plan = generateStudyPlan({
@@ -118,7 +135,9 @@ export function mountPlannerModule(container, { announce }) {
                   ${planner.subjects.map((s) => `
                     <tr>
                       <td data-label="Course">
-                        <span class="ticket-id">${escapeHtml(s.code)}</span><br />
+                        <span class="ticket-id">${escapeHtml(s.code)}</span>
+                        ${s.publishedByAdmin ? `<span class="badge badge-info ml-1">Published by admin</span>` : ''}
+                        <br />
                         <span class="small-text">${escapeHtml(s.name)}</span>
                       </td>
                       <td data-label="Exam"><span class="mono-ts">${escapeHtml(s.examDate)}</span><br /><span class="field-hint mono-ts">DL: ${escapeHtml(s.deadlineDate)}</span></td>
@@ -330,6 +349,12 @@ export function mountPlannerModule(container, { announce }) {
       });
     }
   }
+
+  appEventBus.subscribe('calendar:published', (payload) => {
+    syncPublishedIfNeeded(payload?.events || []);
+    announce('Admin published academic calendar events. Study plan updated.');
+    render();
+  });
 
   render();
   return { refresh: render };
