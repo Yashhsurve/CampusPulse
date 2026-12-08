@@ -283,24 +283,32 @@ test.describe('Responsive Layout Regression Matrix (Both Roles, All Modules)', (
     expect(zoomOverflow).toBe(false);
   });
 
-  test('axe-core reports zero accessibility violations at 360px in both roles on every module', async ({ page }) => {
-    await page.setViewportSize({ width: 360, height: 800 });
-    await page.goto('/');
+  test('axe-core reports zero accessibility violations at 360px and 1440px in both roles on every module', async ({ page }) => {
+    for (const vp of [
+      { width: 360, height: 800 },
+      { width: 1440, height: 900 }
+    ]) {
+      await page.setViewportSize(vp);
+      await page.goto('/');
+      await page.evaluate(() => localStorage.clear());
+      await page.reload();
 
-    for (const role of ['student', 'admin']) {
-      if (role === 'admin') {
-        await page.click('#role-admin-btn');
-        await expect(page.locator('html')).toHaveAttribute('data-role', 'admin');
-      }
+      for (const role of ['student', 'admin']) {
+        if (role === 'admin') {
+          await page.click('#role-admin-btn');
+          await expect(page.locator('html')).toHaveAttribute('data-role', 'admin');
+        }
 
-      const tabs = role === 'student'
-        ? ['#tab-grievance', '#tab-planner', '#tab-attendance', '#tab-analytics']
-        : ['#tab-grievance', '#tab-calendar', '#tab-admin-attendance', '#tab-analytics'];
+        const tabs = role === 'student'
+          ? ['#tab-grievance', '#tab-planner', '#tab-attendance', '#tab-analytics']
+          : ['#tab-grievance', '#tab-calendar', '#tab-admin-attendance', '#tab-analytics'];
 
-      for (const tab of tabs) {
-        await page.click(tab);
-        const results = await new AxeBuilder({ page }).analyze();
-        expect(results.violations, `Axe violations in ${role} ${tab}`).toEqual([]);
+        for (const tab of tabs) {
+          await page.click(tab);
+          await expect(page.locator(tab)).toHaveAttribute('aria-current', 'page');
+          const results = await new AxeBuilder({ page }).analyze();
+          expect(results.violations, `Axe violations at w=${vp.width} in ${role} ${tab}`).toEqual([]);
+        }
       }
     }
   });
