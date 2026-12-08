@@ -1,0 +1,16 @@
+{
+  "name": "campuspulse",
+  "version": "0.3.0",
+  "private": true,
+  "description": "Modular smart campus platform combining grievance triage, academic planning, and campus analytics.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test shared/tests/*.test.js modules/*/tests/*.test.js",
+    "test:phase1": "node --test shared/tests/*.test.js modules/grievance/tests/*.test.js",
+    "test:phase2": "node --test modules/planner/tests/*.test.js modules/attendance/tests/*.test.js",
+    "test:phase3": "node --test modules/analytics/tests/*.test.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

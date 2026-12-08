@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CampusPulse | Smart Campus Operations & Academic Platform</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <header class="topbar" role="banner">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">CP</span>
+        <div>
+          <h1 class="brand-title">CampusPulse</h1>
+          <span class="brand-subtitle">Smart Campus Operations &amp; Academic Planning</span>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <span id="ai-mode-badge" class="badge badge-neutral" title="Server AI connection status">AI: Checking...</span>
+
+        <div class="role-switch" role="group" aria-label="Switch user role">
+          <button type="button" id="role-student-btn" class="role-btn" aria-pressed="true">Student View</button>
+          <button type="button" id="role-admin-btn" class="role-btn" aria-pressed="false">Admin View</button>
+        </div>
+
+        <button type="button" id="reset-demo-btn" class="btn btn-ghost">Reset Demo Data</button>
+      </div>
+    </div>
+
+    <nav class="nav-tabs" aria-label="Primary modules" role="tablist">
+      <button type="button" class="nav-tab" role="tab" id="tab-grievance" data-tab="grievance" aria-selected="true" aria-controls="panel-grievance">
+        Grievance Triage
+      </button>
+      <button type="button" class="nav-tab" role="tab" id="tab-planner" data-tab="planner" aria-selected="false" aria-controls="panel-planner" tabindex="-1">
+        Study &amp; Exam Planner
+      </button>
+      <button type="button" class="nav-tab" role="tab" id="tab-attendance" data-tab="attendance" aria-selected="false" aria-controls="panel-attendance" tabindex="-1">
+        Attendance Guard
+      </button>
+      <button type="button" class="nav-tab" role="tab" id="tab-analytics" data-tab="analytics" aria-selected="false" aria-controls="panel-analytics" tabindex="-1">
+        Admin Analytics
+      </button>
+    </nav>
+  </header>
+
+  <main id="main-content" class="container" tabindex="-1">
+    <div id="live-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+    <section id="panel-grievance" class="module-panel" role="tabpanel" aria-labelledby="tab-grievance"></section>
+    <section id="panel-planner" class="module-panel" role="tabpanel" aria-labelledby="tab-planner" hidden></section>
+    <section id="panel-attendance" class="module-panel" role="tabpanel" aria-labelledby="tab-attendance" hidden></section>
+    <section id="panel-analytics" class="module-panel" role="tabpanel" aria-labelledby="tab-analytics" hidden></section>
+  </main>
+
+  <footer class="footer" role="contentinfo">
+    <div class="container footer-inner">
+      <span>CampusPulse · Local Demo State (persisted in browser localStorage)</span>
+      <span>AI proposes classification; deterministic code verifies scores, schedules &amp; SLAs.</span>
+    </div>
+  </footer>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
