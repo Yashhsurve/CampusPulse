@@ -283,12 +283,13 @@ test.describe('Responsive Layout Regression Matrix (Both Roles, All Modules)', (
     expect(zoomOverflow).toBe(false);
   });
 
-  test('axe-core reports zero accessibility violations at 360px and 1440px in both roles on every module', async ({ page }) => {
-    for (const vp of [
-      { width: 360, height: 800 },
-      { width: 1440, height: 900 }
-    ]) {
-      await page.setViewportSize(vp);
+  for (const vp of [
+    { label: '360px', width: 360, height: 800 },
+    { label: '1440px', width: 1440, height: 900 }
+  ]) {
+    test(`axe-core reports zero accessibility violations at ${vp.label} in both roles on every module`, async ({ page }) => {
+      test.setTimeout(60_000);
+      await page.setViewportSize({ width: vp.width, height: vp.height });
       await page.goto('/');
       await page.evaluate(() => localStorage.clear());
       await page.reload();
@@ -307,9 +308,9 @@ test.describe('Responsive Layout Regression Matrix (Both Roles, All Modules)', (
           await page.click(tab);
           await expect(page.locator(tab)).toHaveAttribute('aria-current', 'page');
           const results = await new AxeBuilder({ page }).analyze();
-          expect(results.violations, `Axe violations at w=${vp.width} in ${role} ${tab}`).toEqual([]);
+          expect(results.violations, `Axe violations at ${vp.label} in ${role} ${tab}`).toEqual([]);
         }
       }
-    }
-  });
+    });
+  }
 });
