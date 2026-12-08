@@ -25,6 +25,7 @@ const announcer = document.getElementById('live-announcer');
 const studentBtn = document.getElementById('role-student-btn');
 const adminBtn = document.getElementById('role-admin-btn');
 const adminModeBadge = document.getElementById('admin-mode-badge');
+const brandSubtitle = document.querySelector('.brand-subtitle');
 const resetBtn = document.getElementById('reset-demo-btn');
 const aiBadge = document.getElementById('ai-mode-badge');
 
@@ -58,6 +59,9 @@ function applyRoleChrome(role) {
   if (adminModeBadge) {
     adminModeBadge.setAttribute('aria-hidden', String(!isAdmin));
   }
+  if (brandSubtitle) {
+    brandSubtitle.setAttribute('aria-hidden', String(isAdmin));
+  }
 
   let visibleIndex = 0;
   tabButtons.forEach((btn) => {
@@ -73,10 +77,11 @@ function applyRoleChrome(role) {
     }
 
     if (btn.dataset.tab === 'grievance') {
-      const label = btn.querySelector('.nav-label');
-      if (label) {
-        label.textContent = isAdmin ? 'Triage Queue' : 'Grievances';
-      }
+      const fullLabel = btn.querySelector('.nav-label-full');
+      const shortLabel = btn.querySelector('.nav-label-short');
+      if (fullLabel) fullLabel.textContent = isAdmin ? 'Triage Queue' : 'Grievances';
+      if (shortLabel) shortLabel.textContent = isAdmin ? 'Triage' : 'Grievances';
+      btn.setAttribute('aria-label', isAdmin ? 'Triage Queue' : 'Grievances');
     }
   });
 
@@ -215,6 +220,9 @@ function runRoleTransition(role) {
   adminBtn.setAttribute('aria-pressed', String(role === ROLES.ADMIN));
   if (adminModeBadge) {
     adminModeBadge.setAttribute('aria-hidden', String(role !== ROLES.ADMIN));
+  }
+  if (brandSubtitle) {
+    brandSubtitle.setAttribute('aria-hidden', String(role === ROLES.ADMIN));
   }
 
   const useViewTransition = typeof document.startViewTransition === 'function';

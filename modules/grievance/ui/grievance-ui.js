@@ -527,31 +527,31 @@ export function mountGrievanceModule(container, { announce }) {
             <p class="small-text">No repeat-issue hotspots detected currently.</p>
           </div>
         ` : `
-          <div class="table-scroll mt-1">
-            <table class="data-table responsive-table">
-              <thead>
-                <tr>
-                  <th scope="col">Location</th>
-                  <th scope="col">Category</th>
-                  <th scope="col">Department</th>
-                  <th scope="col">Total</th>
-                  <th scope="col">Active</th>
-                  <th scope="col">Max Priority</th>
-                  <th scope="col">Severity</th>
+          <div class="table-scroll mt-1" tabindex="0" aria-label="Repeat-issue hotspot table">
+            <table class="data-table responsive-table" role="table">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th scope="col" role="columnheader">Location</th>
+                  <th scope="col" role="columnheader">Category</th>
+                  <th scope="col" role="columnheader">Department</th>
+                  <th scope="col" role="columnheader">Total</th>
+                  <th scope="col" role="columnheader">Active</th>
+                  <th scope="col" role="columnheader">Max Priority</th>
+                  <th scope="col" role="columnheader">Severity</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody role="rowgroup">
                 ${hotspots.map((h) => {
                   const isNewHotspot = newHotspotKeys.has(`${h.location}::${h.category}`);
                   return `
-                  <tr>
-                    <td data-label="Location">${escapeHtml(h.location)}</td>
-                    <td data-label="Category">${escapeHtml(h.category)}</td>
-                    <td data-label="Department">${escapeHtml(h.department)}</td>
-                    <td data-label="Total">${h.totalCount}</td>
-                    <td data-label="Active">${h.activeCount}</td>
-                    <td data-label="Max Priority"><span class="ticket-id">${h.maxPriorityScore}</span></td>
-                    <td data-label="Severity">
+                  <tr role="row">
+                    <td role="cell" data-label="Location">${escapeHtml(h.location)}</td>
+                    <td role="cell" data-label="Category">${escapeHtml(h.category)}</td>
+                    <td role="cell" data-label="Department">${escapeHtml(h.department)}</td>
+                    <td role="cell" data-label="Total">${h.totalCount}</td>
+                    <td role="cell" data-label="Active">${h.activeCount}</td>
+                    <td role="cell" data-label="Max Priority"><span class="ticket-id">${h.maxPriorityScore}</span></td>
+                    <td role="cell" data-label="Severity">
                       <span class="badge ${h.severity === 'High' ? 'badge-danger' : 'badge-warn'}${isNewHotspot ? ' is-badge-pulse-once' : ''}">
                         ${h.severity === 'High' ? ICONS.alert : ICONS.clock}
                         <span>${escapeHtml(h.severity)}</span>

@@ -170,32 +170,32 @@ export function mountCalendarModule(container, { announce }) {
               <p class="small-text">No calendar events scheduled yet.</p>
             </div>
           ` : `
-            <div class="table-scroll">
-              <table class="data-table responsive-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Date</th>
-                    <th scope="col">Subject</th>
-                    <th scope="col">Class</th>
-                    <th scope="col">Type</th>
-                    <th scope="col">Actions</th>
+            <div class="table-scroll" tabindex="0" aria-label="Scheduled academic calendar events">
+              <table class="data-table responsive-table" role="table">
+                <thead role="rowgroup">
+                  <tr role="row">
+                    <th scope="col" role="columnheader">Date</th>
+                    <th scope="col" role="columnheader">Subject</th>
+                    <th scope="col" role="columnheader">Class</th>
+                    <th scope="col" role="columnheader">Type</th>
+                    <th scope="col" role="columnheader">Actions</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody role="rowgroup">
                   ${events.map((ev) => `
-                    <tr>
-                      <td data-label="Date"><span class="mono-ts">${escapeHtml(ev.date)}</span></td>
-                      <td data-label="Subject">
+                    <tr role="row">
+                      <td role="cell" data-label="Date"><span class="mono-ts">${escapeHtml(ev.date)}</span></td>
+                      <td role="cell" data-label="Subject">
                         <span class="ticket-id">${escapeHtml(ev.subjectCode)}</span>
                         <div class="small-text">${escapeHtml(ev.subjectName)}</div>
                       </td>
-                      <td data-label="Class">${escapeHtml(ev.className)}</td>
-                      <td data-label="Type">
+                      <td role="cell" data-label="Class">${escapeHtml(ev.className)}</td>
+                      <td role="cell" data-label="Type">
                         <span class="badge ${ev.type === 'exam' ? 'badge-info' : 'badge-neutral'}">
                           <span>${ev.type === 'exam' ? 'Exam (3)' : 'Assignment (1)'}</span>
                         </span>
                       </td>
-                      <td data-label="Actions">
+                      <td role="cell" data-label="Actions">
                         <div class="badge-group">
                           <button type="button" class="btn btn-secondary btn-sm" data-cal-edit="${escapeHtml(ev.id)}">Edit</button>
                           <button type="button" class="btn btn-ghost btn-sm" data-cal-del="${escapeHtml(ev.id)}">Delete</button>

@@ -128,30 +128,30 @@ export function mountAttendanceOverviewModule(container, { announce }) {
           <h2 id="cohort-subjects-heading">Subject Ranking &amp; Attendance Distribution (Lowest Average First)</h2>
           <span class="small-text muted">Ranked ascending by class average</span>
         </div>
-        <div class="table-scroll">
-          <table class="data-table responsive-table">
-            <thead>
-              <tr>
-                <th scope="col">Subject</th>
-                <th scope="col">Class Avg</th>
-                <th scope="col">Below ${summary.thresholdPercent}%</th>
-                <th scope="col">Distribution</th>
+        <div class="table-scroll" tabindex="0" aria-label="Subject ranking and distribution table">
+          <table class="data-table responsive-table" role="table">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th scope="col" role="columnheader">Subject</th>
+                <th scope="col" role="columnheader">Class Avg</th>
+                <th scope="col" role="columnheader">Below ${summary.thresholdPercent}%</th>
+                <th scope="col" role="columnheader">Distribution</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               ${summary.subjectStats.map((st) => `
-                <tr>
-                  <td data-label="Subject">
+                <tr role="row">
+                  <td role="cell" data-label="Subject">
                     <span class="ticket-id">${escapeHtml(st.subjectCode)}</span>
                     <div class="small-text">${escapeHtml(st.subjectName)}</div>
                   </td>
-                  <td data-label="Class Avg"><strong>${st.avgPercent}%</strong></td>
-                  <td data-label="Below Threshold">
+                  <td role="cell" data-label="Class Avg"><strong>${st.avgPercent}%</strong></td>
+                  <td role="cell" data-label="Below Threshold">
                     <span class="badge ${st.belowThresholdCount > 0 ? 'badge-danger' : 'badge-success'}">
                       <span>${st.belowThresholdCount} / ${st.studentCount}</span>
                     </span>
                   </td>
-                  <td data-label="Distribution">${renderDistributionBar(st)}</td>
+                  <td role="cell" data-label="Distribution">${renderDistributionBar(st)}</td>
                 </tr>
               `).join('')}
             </tbody>
@@ -188,27 +188,27 @@ export function mountAttendanceOverviewModule(container, { announce }) {
             <p class="small-text">No students fall below ${summary.thresholdPercent}% for the selected filter.</p>
           </div>
         ` : `
-          <div class="table-scroll mt-2">
-            <table class="data-table responsive-table">
-              <thead>
-                <tr>
-                  <th scope="col">Roll Number</th>
-                  <th scope="col">Subject</th>
-                  <th scope="col">Attended / Held</th>
-                  <th scope="col">Current %</th>
-                  <th scope="col">Must Attend</th>
-                  <th scope="col">Action</th>
+          <div class="table-scroll mt-2" tabindex="0" aria-label="At-risk students table">
+            <table class="data-table responsive-table" role="table">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th scope="col" role="columnheader">Roll Number</th>
+                  <th scope="col" role="columnheader">Subject</th>
+                  <th scope="col" role="columnheader">Attended / Held</th>
+                  <th scope="col" role="columnheader">Current %</th>
+                  <th scope="col" role="columnheader">Must Attend</th>
+                  <th scope="col" role="columnheader">Action</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody role="rowgroup">
                 ${atRiskRows.map((r) => `
-                  <tr>
-                    <td data-label="Roll Number"><span class="ticket-id">${escapeHtml(r.rollNumber)}</span></td>
-                    <td data-label="Subject"><strong>${escapeHtml(r.subjectCode)}</strong> · ${escapeHtml(r.subjectName)}</td>
-                    <td data-label="Attended / Held">${r.attended} / ${r.conducted}</td>
-                    <td data-label="Current %"><span class="badge badge-danger">${r.percent}%</span></td>
-                    <td data-label="Must Attend">${r.classesToRecover} consecutive</td>
-                    <td data-label="Action">
+                  <tr role="row">
+                    <td role="cell" data-label="Roll Number"><span class="ticket-id">${escapeHtml(r.rollNumber)}</span></td>
+                    <td role="cell" data-label="Subject"><strong>${escapeHtml(r.subjectCode)}</strong> · ${escapeHtml(r.subjectName)}</td>
+                    <td role="cell" data-label="Attended / Held">${r.attended} / ${r.conducted}</td>
+                    <td role="cell" data-label="Current %"><span class="badge badge-danger">${r.percent}%</span></td>
+                    <td role="cell" data-label="Must Attend">${r.classesToRecover} consecutive</td>
+                    <td role="cell" data-label="Action">
                       <button type="button" class="btn btn-secondary btn-sm"
                         data-draft-roll="${escapeHtml(r.rollNumber)}"
                         data-draft-sub="${escapeHtml(r.subjectCode)}">

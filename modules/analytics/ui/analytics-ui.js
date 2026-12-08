@@ -215,34 +215,34 @@ export function mountAnalyticsModule(container, { announce }) {
 
       <section class="panel mt-2" aria-labelledby="score-breakdown-heading">
         <h2 id="score-breakdown-heading">Health Score Formula Breakdown (Starts at 100)</h2>
-        <div class="table-scroll">
-          <table class="data-table responsive-table">
-            <thead>
-              <tr>
-                <th scope="col">Factor</th>
-                <th scope="col">Observed Metric</th>
-                <th scope="col">Max Penalty</th>
-                <th scope="col">Applied Deduction</th>
+        <div class="table-scroll" tabindex="0" aria-label="Health score formula breakdown">
+          <table class="data-table responsive-table" role="table">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th scope="col" role="columnheader">Factor</th>
+                <th scope="col" role="columnheader">Observed Metric</th>
+                <th scope="col" role="columnheader">Max Penalty</th>
+                <th scope="col" role="columnheader">Applied Deduction</th>
               </tr>
             </thead>
-            <tbody>
-              <tr>
-                <td data-label="Factor">Active Volume &amp; SLA Breaches</td>
-                <td data-label="Observed Metric">${health.metrics.active} active, ${health.metrics.breachedActive} breached</td>
-                <td data-label="Max Penalty">-35 pts</td>
-                <td data-label="Applied Deduction"><span class="ticket-id">-${health.breakdown.volumePenalty} pts</span></td>
+            <tbody role="rowgroup">
+              <tr role="row">
+                <td role="cell" data-label="Factor">Active Volume &amp; SLA Breaches</td>
+                <td role="cell" data-label="Observed Metric">${health.metrics.active} active, ${health.metrics.breachedActive} breached</td>
+                <td role="cell" data-label="Max Penalty">-35 pts</td>
+                <td role="cell" data-label="Applied Deduction"><span class="ticket-id">-${health.breakdown.volumePenalty} pts</span></td>
               </tr>
-              <tr>
-                <td data-label="Factor">Resolution Time (Baseline 8h)</td>
-                <td data-label="Observed Metric">${health.metrics.avgResolutionHours}h average</td>
-                <td data-label="Max Penalty">-35 pts</td>
-                <td data-label="Applied Deduction"><span class="ticket-id">-${health.breakdown.resolutionTimePenalty} pts</span></td>
+              <tr role="row">
+                <td role="cell" data-label="Factor">Resolution Time (Baseline 8h)</td>
+                <td role="cell" data-label="Observed Metric">${health.metrics.avgResolutionHours}h average</td>
+                <td role="cell" data-label="Max Penalty">-35 pts</td>
+                <td role="cell" data-label="Applied Deduction"><span class="ticket-id">-${health.breakdown.resolutionTimePenalty} pts</span></td>
               </tr>
-              <tr>
-                <td data-label="Factor">Location/Category Hotspots</td>
-                <td data-label="Observed Metric">${health.metrics.activeHotspots} high-severity clusters</td>
-                <td data-label="Max Penalty">-30 pts</td>
-                <td data-label="Applied Deduction"><span class="ticket-id">-${health.breakdown.hotspotPenalty} pts</span></td>
+              <tr role="row">
+                <td role="cell" data-label="Factor">Location/Category Hotspots</td>
+                <td role="cell" data-label="Observed Metric">${health.metrics.activeHotspots} high-severity clusters</td>
+                <td role="cell" data-label="Max Penalty">-30 pts</td>
+                <td role="cell" data-label="Applied Deduction"><span class="ticket-id">-${health.breakdown.hotspotPenalty} pts</span></td>
               </tr>
             </tbody>
           </table>
@@ -259,26 +259,26 @@ export function mountAnalyticsModule(container, { announce }) {
             </button>
           </div>
 
-          <div class="chart-box">
+          <div class="chart-box" tabindex="0" aria-label="7-day ticket volume chart container">
             ${renderTrendSvg(trend)}
           </div>
 
           <div id="trend-table-wrap" class="table-scroll mt-2" ${showTrendTable ? '' : 'hidden'}>
-            <table class="data-table responsive-table">
+            <table class="data-table responsive-table" role="table">
               <caption>Daily opened and resolved complaints (last 7 days)</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Date</th>
-                  <th scope="col">Opened</th>
-                  <th scope="col">Resolved</th>
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th scope="col" role="columnheader">Date</th>
+                  <th scope="col" role="columnheader">Opened</th>
+                  <th scope="col" role="columnheader">Resolved</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody role="rowgroup">
                 ${trend.map((d) => `
-                  <tr>
-                    <td data-label="Date"><span class="mono-ts">${escapeHtml(d.date)}</span></td>
-                    <td data-label="Opened">${d.opened}</td>
-                    <td data-label="Resolved">${d.resolved}</td>
+                  <tr role="row">
+                    <td role="cell" data-label="Date"><span class="mono-ts">${escapeHtml(d.date)}</span></td>
+                    <td role="cell" data-label="Opened">${d.opened}</td>
+                    <td role="cell" data-label="Resolved">${d.resolved}</td>
                   </tr>
                 `).join('')}
               </tbody>
@@ -295,30 +295,30 @@ export function mountAnalyticsModule(container, { announce }) {
             </button>
           </div>
 
-          <div class="chart-box">
+          <div class="chart-box" tabindex="0" aria-label="Category complaints chart container">
             ${renderCategorySvg(categories)}
           </div>
 
           <div id="cat-table-wrap" class="table-scroll mt-2" ${showCategoryTable ? '' : 'hidden'}>
-            <table class="data-table responsive-table">
+            <table class="data-table responsive-table" role="table">
               <caption>Complaint counts, backlog, and average priority by category</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Category</th>
-                  <th scope="col">Total</th>
-                  <th scope="col">Active</th>
-                  <th scope="col">Breached</th>
-                  <th scope="col">Avg Priority</th>
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th scope="col" role="columnheader">Category</th>
+                  <th scope="col" role="columnheader">Total</th>
+                  <th scope="col" role="columnheader">Active</th>
+                  <th scope="col" role="columnheader">Breached</th>
+                  <th scope="col" role="columnheader">Avg Priority</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody role="rowgroup">
                 ${categories.map((c) => `
-                  <tr>
-                    <td data-label="Category">${escapeHtml(c.category)}</td>
-                    <td data-label="Total">${c.total}</td>
-                    <td data-label="Active">${c.active}</td>
-                    <td data-label="Breached">${c.breached}</td>
-                    <td data-label="Avg Priority"><span class="ticket-id">${c.avgPriority}</span></td>
+                  <tr role="row">
+                    <td role="cell" data-label="Category">${escapeHtml(c.category)}</td>
+                    <td role="cell" data-label="Total">${c.total}</td>
+                    <td role="cell" data-label="Active">${c.active}</td>
+                    <td role="cell" data-label="Breached">${c.breached}</td>
+                    <td role="cell" data-label="Avg Priority"><span class="ticket-id">${c.avgPriority}</span></td>
                   </tr>
                 `).join('')}
               </tbody>

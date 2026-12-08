@@ -29,10 +29,12 @@
             </span>
             <div class="brand-text">
               <span class="brand-title">CampusPulse</span>
-              <span class="brand-subtitle">Operations Suite</span>
+              <span class="brand-sub-slot">
+                <span class="brand-subtitle">Operations Suite</span>
+                <span id="admin-mode-badge" class="admin-mode-badge">ADMIN MODE</span>
+              </span>
             </div>
           </div>
-          <span id="admin-mode-badge" class="admin-mode-badge" aria-hidden="true">ADMIN MODE</span>
         </div>
 
         <div class="role-switch" role="group" aria-label="Switch user role">
@@ -50,6 +52,7 @@
           id="tab-grievance"
           data-tab="grievance"
           data-roles="student,admin"
+          aria-label="Grievances"
           aria-selected="true"
           aria-current="page"
           aria-controls="panel-grievance"
@@ -59,7 +62,8 @@
             <path d="M12 8v4" />
             <path d="M12 16h.01" />
           </svg>
-          <span class="nav-label">Grievances</span>
+          <span class="nav-label nav-label-full" aria-hidden="true">Grievances</span>
+          <span class="nav-label nav-label-short" aria-hidden="true">Grievances</span>
         </button>
 
         <button
@@ -69,6 +73,7 @@
           id="tab-planner"
           data-tab="planner"
           data-roles="student"
+          aria-label="Study Plan"
           aria-selected="false"
           aria-controls="panel-planner"
           tabindex="-1"
@@ -80,7 +85,8 @@
             <line x1="3" y1="10" x2="21" y2="10" />
             <path d="M9 16l2 2 4-4" />
           </svg>
-          <span class="nav-label">Study Plan</span>
+          <span class="nav-label nav-label-full" aria-hidden="true">Study Plan</span>
+          <span class="nav-label nav-label-short" aria-hidden="true">Study</span>
         </button>
 
         <button
@@ -90,6 +96,7 @@
           id="tab-attendance"
           data-tab="attendance"
           data-roles="student"
+          aria-label="Attendance"
           aria-selected="false"
           aria-controls="panel-attendance"
           tabindex="-1"
@@ -98,7 +105,8 @@
             <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
             <path d="M9 12l2 2 4-4" />
           </svg>
-          <span class="nav-label">Attendance</span>
+          <span class="nav-label nav-label-full" aria-hidden="true">Attendance</span>
+          <span class="nav-label nav-label-short" aria-hidden="true">Attendance</span>
         </button>
 
         <button
@@ -108,6 +116,7 @@
           id="tab-calendar"
           data-tab="calendar"
           data-roles="admin"
+          aria-label="Academic Calendar"
           aria-selected="false"
           aria-controls="panel-calendar"
           tabindex="-1"
@@ -119,7 +128,8 @@
             <line x1="8" y1="2" x2="8" y2="6" />
             <line x1="3" y1="10" x2="21" y2="10" />
           </svg>
-          <span class="nav-label">Academic Calendar</span>
+          <span class="nav-label nav-label-full" aria-hidden="true">Academic Calendar</span>
+          <span class="nav-label nav-label-short" aria-hidden="true">Calendar</span>
         </button>
 
         <button
@@ -129,6 +139,7 @@
           id="tab-admin-attendance"
           data-tab="admin-attendance"
           data-roles="admin"
+          aria-label="Attendance Overview"
           aria-selected="false"
           aria-controls="panel-admin-attendance"
           tabindex="-1"
@@ -140,7 +151,8 @@
             <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
             <path d="M16 3.13a4 4 0 0 1 0 7.75" />
           </svg>
-          <span class="nav-label">Attendance Overview</span>
+          <span class="nav-label nav-label-full" aria-hidden="true">Attendance Overview</span>
+          <span class="nav-label nav-label-short" aria-hidden="true">Attendance</span>
         </button>
 
         <button
@@ -150,6 +162,7 @@
           id="tab-analytics"
           data-tab="analytics"
           data-roles="student,admin"
+          aria-label="Analytics"
           aria-selected="false"
           aria-controls="panel-analytics"
           tabindex="-1"
@@ -159,7 +172,8 @@
             <line x1="12" y1="20" x2="12" y2="4" />
             <line x1="6" y1="20" x2="6" y2="14" />
           </svg>
-          <span class="nav-label">Analytics</span>
+          <span class="nav-label nav-label-full" aria-hidden="true">Analytics</span>
+          <span class="nav-label nav-label-short" aria-hidden="true">Analytics</span>
         </button>
       </nav>
 

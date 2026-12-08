@@ -138,30 +138,30 @@ export function mountPlannerModule(container, { announce }) {
               <p class="small-text">No subjects added yet. Add a course below to generate your study plan.</p>
             </div>
           ` : `
-            <div class="table-scroll">
-              <table class="data-table responsive-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Course</th>
-                    <th scope="col">Exam</th>
-                    <th scope="col">Difficulty</th>
-                    <th scope="col">Progress</th>
-                    <th scope="col">Actions</th>
+            <div class="table-scroll" tabindex="0" aria-label="Subjects and deadlines table">
+              <table class="data-table responsive-table" role="table">
+                <thead role="rowgroup">
+                  <tr role="row">
+                    <th scope="col" role="columnheader">Course</th>
+                    <th scope="col" role="columnheader">Exam</th>
+                    <th scope="col" role="columnheader">Difficulty</th>
+                    <th scope="col" role="columnheader">Progress</th>
+                    <th scope="col" role="columnheader">Actions</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody role="rowgroup">
                   ${planner.subjects.map((s) => `
-                    <tr>
-                      <td data-label="Course">
+                    <tr role="row">
+                      <td role="cell" data-label="Course">
                         <span class="ticket-id">${escapeHtml(s.code)}</span>
                         ${s.publishedByAdmin ? `<span class="badge badge-info ml-1">Published by admin</span>` : ''}
                         <br />
                         <span class="small-text">${escapeHtml(s.name)}</span>
                       </td>
-                      <td data-label="Exam"><span class="mono-ts">${escapeHtml(s.examDate)}</span><br /><span class="field-hint mono-ts">DL: ${escapeHtml(s.deadlineDate)}</span></td>
-                      <td data-label="Difficulty">${s.difficulty}/5</td>
-                      <td data-label="Progress">${s.completedHours} / ${s.estimatedHours}h</td>
-                      <td data-label="Actions">
+                      <td role="cell" data-label="Exam"><span class="mono-ts">${escapeHtml(s.examDate)}</span><br /><span class="field-hint mono-ts">DL: ${escapeHtml(s.deadlineDate)}</span></td>
+                      <td role="cell" data-label="Difficulty">${s.difficulty}/5</td>
+                      <td role="cell" data-label="Progress">${s.completedHours} / ${s.estimatedHours}h</td>
+                      <td role="cell" data-label="Actions">
                         <div class="badge-group">
                           <button type="button" class="btn btn-secondary btn-sm" data-log-id="${escapeHtml(s.id)}"
                             ${s.completedHours >= s.estimatedHours ? 'disabled' : ''}>+1h Done</button>

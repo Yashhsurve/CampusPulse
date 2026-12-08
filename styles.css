@@ -256,6 +256,47 @@ body {
   object-fit: contain;
 }
 
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.brand-title {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  color: #FFFFFF;
+}
+
+/* Shared grid cell: Operations Suite & ADMIN MODE swap without height jump */
+.brand-sub-slot {
+  display: grid;
+  align-items: center;
+  min-width: 0;
+}
+
+.brand-subtitle,
+.admin-mode-badge {
+  grid-area: 1 / 1;
+  align-self: center;
+  justify-self: start;
+}
+
+.brand-subtitle {
+  font-size: 11px;
+  font-weight: 600;
+  color: #9CA3AF;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+
 .admin-mode-badge {
   display: inline-flex;
   align-items: center;
@@ -271,37 +312,22 @@ body {
   white-space: nowrap;
   opacity: 0;
   visibility: hidden;
-  transform: translateX(6px);
+  transform: translateY(4px);
+  pointer-events: none;
+}
+
+[data-role="admin"] .brand-subtitle {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-4px);
   pointer-events: none;
 }
 
 [data-role="admin"] .admin-mode-badge {
   opacity: 1;
   visibility: visible;
-  transform: translateX(0);
+  transform: translateY(0);
   pointer-events: auto;
-}
-
-.brand-text {
-  display: flex;
-  flex-direction: column;
-}
-
-.brand-title {
-  font-family: var(--font-sans);
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  line-height: 1.2;
-  color: #FFFFFF;
-}
-
-.brand-subtitle {
-  font-size: 11px;
-  font-weight: 600;
-  color: #9CA3AF;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
 }
 
 /* Subtle Recessed Dark Role Switch with Sliding Pill */
@@ -417,6 +443,10 @@ body {
 
 .nav-icon {
   flex-shrink: 0;
+}
+
+.nav-label-short {
+  display: none;
 }
 
 .sidebar-footer {
@@ -543,16 +573,18 @@ body {
 
 .module-header-copy {
   max-width: 780px;
+  min-width: 0;
 }
 
 .page-title {
   margin: 0 0 6px 0;
   font-family: var(--font-display);
-  font-size: clamp(24px, 2.3vw, 30px);
+  font-size: clamp(23px, 4vw, 30px);
   font-weight: 700;
   letter-spacing: -0.02em;
-  line-height: 1.15;
+  line-height: 1.18;
   color: var(--ink-primary);
+  overflow-wrap: anywhere;
 }
 
 .module-header p {
@@ -590,6 +622,12 @@ body {
   margin-bottom: 20px;
 }
 
+@media (min-width: 1024px) {
+  .kpi-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
 .kpi-card {
   background: var(--bg-surface);
   border: 1px solid var(--border);
@@ -602,6 +640,7 @@ body {
   text-align: left;
   font-family: var(--font-sans);
   color: var(--ink-primary);
+  min-width: 0;
 }
 
 button.kpi-btn {
@@ -637,6 +676,10 @@ button.kpi-btn[aria-pressed="true"] {
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--ink-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .kpi-value {
@@ -646,12 +689,17 @@ button.kpi-btn[aria-pressed="true"] {
   font-weight: 700;
   line-height: 1.15;
   color: var(--ink-primary);
+  overflow-wrap: anywhere;
 }
 
 .kpi-micro {
   font-size: 12px;
   color: var(--ink-muted);
   line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .kpi-filter-tag {
@@ -671,6 +719,7 @@ button.kpi-btn[aria-pressed="true"] {
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
   padding: 20px 22px;
+  min-width: 0;
 }
 
 .panel-highlight {
@@ -1152,6 +1201,7 @@ textarea:hover {
   font-size: 15px;
   font-weight: 700;
   color: var(--ink-primary);
+  overflow-wrap: anywhere;
 }
 
 .ticket-meta {
@@ -1419,157 +1469,46 @@ textarea:hover {
 }
 
 /* ==========================================================================
-   Tablet Breakpoint (640px – 1023px)
+   Unified Mobile & Tablet Layout (< 1024px)
+   Replaces CSS grid shell with flex-column so no orphaned sidebar column exists.
    ========================================================================== */
 
 @media (max-width: 1023px) {
   .app-shell {
-    grid-template-columns: 1fr;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    width: 100%;
   }
 
-  .sidebar {
-    height: auto;
-    position: sticky;
-    top: 0;
-    padding: 12px 20px 0;
-    border-right: 0;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-    display: grid;
-    grid-template-columns: 1fr auto;
-    grid-template-areas:
-      "top footer"
-      "nav nav";
-    align-items: center;
-    gap: 10px 16px;
-  }
-
-  .sidebar-top {
-    grid-area: top;
-    flex-direction: row;
-    align-items: center;
-    justify-content: flex-start;
-    padding: 0;
-    border-bottom: 0;
-    gap: 16px;
-  }
-
-  .role-switch {
-    min-width: 165px;
-  }
-
-  .sidebar-footer {
-    grid-area: footer;
-    margin-top: 0;
-    padding: 0;
-    border-top: 0;
-    flex-direction: row;
-    align-items: center;
-    gap: 10px;
-  }
-
-  .sidebar-meta-label {
-    display: none;
-  }
-
-  .btn-sidebar-reset {
-    width: auto;
-    white-space: nowrap;
-  }
-
-  .nav-tabs {
-    grid-area: nav;
-    flex-direction: row;
-    padding: 4px 0 0;
-    border-top: 1px solid var(--sidebar-border);
-    overflow-x: auto;
-  }
-
-  .nav-tab {
-    width: auto;
-    border-radius: 6px 6px 0 0;
-    padding: 9px 14px 11px;
-    white-space: nowrap;
-  }
-
-  .nav-tab::before {
-    left: 6px;
-    right: 6px;
-    top: auto;
-    bottom: 0;
-    width: auto;
-    height: 3px;
-    transform: scaleX(0);
-    transform-origin: center;
-  }
-
-  .nav-tab[aria-selected="true"]::before {
-    transform: scaleX(1);
-  }
-
-  .main-area {
-    padding: 22px 20px 32px;
-  }
-
-  .two-col-layout,
-  .two-col-equal {
-    grid-template-columns: 1fr;
-  }
-
-  .footer {
-    padding: 14px 20px;
-  }
-}
-
-/* ==========================================================================
-   Mobile Breakpoint (< 640px)
-   ========================================================================== */
-
-@media (max-width: 639px) {
   .sidebar {
     display: contents;
   }
 
   .sidebar-top {
+    order: 1;
     position: sticky;
     top: 0;
     z-index: 40;
+    width: 100%;
     background: var(--sidebar-bg);
     color: #FFFFFF;
-    padding: 10px 14px;
+    padding: calc(10px + env(safe-area-inset-top)) 20px 10px;
     display: flex;
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-  }
-
-  .brand-subtitle {
-    display: none;
+    gap: 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
   }
 
   .brand-row {
-    gap: 6px;
-    flex-wrap: nowrap;
+    min-width: 0;
   }
 
   .brand {
-    gap: 7px;
-  }
-
-  .brand-title {
-    font-size: 14px;
-  }
-
-  .admin-mode-badge {
-    font-size: 9px;
-    padding: 2px 5px;
-    letter-spacing: 0.04em;
-  }
-
-  .brand-mark {
-    width: 40px;
-    height: 40px;
+    gap: 9px;
+    min-width: 0;
   }
 
   .role-switch {
@@ -1579,21 +1518,22 @@ textarea:hover {
 
   .role-btn {
     min-height: 44px;
-    padding: 8px 10px;
-    font-size: 12px;
+    padding: 8px 12px;
   }
 
   .sidebar-footer {
     order: 2;
+    width: 100%;
     background: var(--sidebar-subbar);
     color: #FFFFFF;
-    padding: 8px 14px;
+    padding: 8px 20px;
     display: flex;
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
     border-top: 0;
     margin-top: 0;
+    gap: 10px;
   }
 
   .sidebar-meta-label {
@@ -1604,52 +1544,33 @@ textarea:hover {
     width: auto;
     min-height: 44px;
     padding: 8px 12px;
+    white-space: nowrap;
   }
 
   .workspace-main {
     order: 3;
-    padding-bottom: calc(82px + env(safe-area-inset-bottom));
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+    flex: 1;
+    padding-bottom: calc(80px + env(safe-area-inset-bottom));
   }
 
   .main-area {
-    padding: 16px 14px 24px;
+    width: 100%;
+    min-width: 0;
+    padding: 20px 20px 28px;
   }
 
-  .panel {
-    padding: 16px;
-  }
-
-  .kpi-grid {
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-  }
-
-  .kpi-value {
-    font-size: 22px;
-  }
-
-  .btn,
   input[type="text"],
   input[type="number"],
   input[type="date"],
   select,
   textarea {
-    min-height: 44px;
+    font-size: 16px;
   }
 
-  .quick-chip,
-  .btn-sm {
-    min-height: 44px;
-    padding: 8px 12px;
-  }
-
-  .filter-bar,
-  .filter-bar select,
-  .form-actions .btn {
-    width: 100%;
-  }
-
-  /* Fixed Mobile Bottom Tab Bar */
+  /* Fixed Bottom Tab Bar across <1024px */
   .nav-tabs {
     position: fixed;
     bottom: 0;
@@ -1658,9 +1579,9 @@ textarea:hover {
     z-index: 50;
     background: var(--sidebar-bg);
     border-top: 1px solid rgba(255, 255, 255, 0.14);
-    padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 4px;
   }
 
@@ -1683,18 +1604,41 @@ textarea:hover {
     width: auto;
     height: 2px;
     transform: scaleX(0);
+    transform-origin: center;
   }
 
   .nav-tab[aria-selected="true"]::before {
     transform: scaleX(1);
   }
 
-  .nav-label {
-    font-size: 11px;
-    line-height: 1.1;
+  .toast-region {
+    left: 16px;
+    right: 16px;
+    bottom: calc(78px + env(safe-area-inset-bottom));
+    max-width: none;
   }
 
-  /* Responsive Tables -> Stacked Cards on Mobile */
+  .footer {
+    padding: 14px 20px;
+  }
+}
+
+/* ==========================================================================
+   Tables & Single-Column Breakdown (< 768px)
+   ========================================================================== */
+
+@media (max-width: 767px) {
+  .module-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .two-col-layout,
+  .two-col-equal {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Responsive Tables -> Stacked Cards with real ARIA semantics preserved */
   .responsive-table thead {
     position: absolute;
     width: 1px;
@@ -1727,6 +1671,7 @@ textarea:hover {
     border-bottom: 1px solid var(--border);
     padding: 7px 0;
     text-align: right;
+    overflow-wrap: anywhere;
   }
 
   .responsive-table td:last-child {
@@ -1748,9 +1693,156 @@ textarea:hover {
     left: 0;
     right: auto;
   }
+}
+
+/* ==========================================================================
+   Touch Targets (< 640px)
+   ========================================================================== */
+
+@media (max-width: 639px) {
+  .btn,
+  .quick-chip,
+  .btn-sm,
+  .priority-badge-btn,
+  .info-btn,
+  .toast-close,
+  input[type="text"],
+  input[type="number"],
+  input[type="date"],
+  select,
+  textarea {
+    min-height: 44px;
+  }
+
+  .quick-chip,
+  .btn-sm,
+  .priority-badge-btn,
+  .info-btn,
+  .toast-close {
+    min-width: 44px;
+    padding: 8px 12px;
+  }
+}
+
+/* ==========================================================================
+   Phone Breakpoint (< 600px)
+   ========================================================================== */
+
+@media (max-width: 599px) {
+  .sidebar-top {
+    padding: calc(8px + env(safe-area-inset-top)) 16px 8px;
+    gap: 8px;
+  }
+
+  .brand-title {
+    font-size: 14px;
+  }
+
+  .admin-mode-badge {
+    font-size: 9px;
+    padding: 2px 5px;
+    letter-spacing: 0.04em;
+  }
+
+  .brand-subtitle {
+    font-size: 9px;
+    letter-spacing: 0.03em;
+  }
+
+  .role-btn {
+    padding: 8px 9px;
+    font-size: 12px;
+  }
+
+  .sidebar-footer {
+    padding: 8px 16px;
+  }
+
+  .main-area {
+    padding: 16px 16px 24px;
+  }
+
+  .panel {
+    padding: 16px;
+  }
+
+  .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .kpi-card {
+    padding: 12px 13px;
+  }
+
+  .kpi-value {
+    font-size: 21px;
+  }
+
+  .filter-bar,
+  .filter-bar select,
+  .form-actions .btn {
+    width: 100%;
+  }
+
+  .nav-label-full {
+    display: none;
+  }
+
+  .nav-label-short {
+    display: block;
+    font-size: 11px;
+    line-height: 1.1;
+  }
 
   .footer {
-    padding: 14px;
+    padding: 14px 16px;
+  }
+}
+
+@media (max-width: 340px) {
+  .kpi-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sidebar-top {
+    padding: calc(8px + env(safe-area-inset-top)) 10px 8px;
+    gap: 6px;
+  }
+
+  .main-area {
+    padding: 14px 12px 24px;
+  }
+
+  .brand-title {
+    font-size: 13px;
+  }
+
+  .role-btn {
+    padding: 8px 7px;
+    font-size: 11px;
+  }
+}
+
+/* Landscape phones: keep bars compact so vertical content stays visible */
+@media (max-height: 500px) and (max-width: 920px) {
+  .sidebar-top {
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+
+  .nav-tabs {
+    padding-top: 4px;
+    padding-bottom: calc(4px + env(safe-area-inset-bottom));
+  }
+
+  .nav-tab {
+    min-height: 44px;
+    padding: 4px;
+  }
+
+  .workspace-main {
+    padding-bottom: calc(64px + env(safe-area-inset-bottom));
   }
 }
 
@@ -1827,10 +1919,22 @@ html[data-motion="ready"] .badge-ai-chip {
     transform var(--micro-hover-duration) var(--motion-ease-out);
 }
 
+html[data-motion="ready"] .brand-subtitle,
 html[data-motion="ready"] .admin-mode-badge {
   transition:
-    opacity var(--motion-theme-duration) var(--motion-ease-out),
-    transform var(--motion-theme-duration) var(--motion-ease),
+    opacity 200ms var(--motion-ease-out),
+    transform 200ms var(--motion-ease),
+    visibility 0s linear 200ms,
+    background-color var(--motion-theme-duration) var(--motion-ease-out),
+    border-color var(--motion-theme-duration) var(--motion-ease-out);
+}
+
+html[data-motion="ready"][data-role="admin"] .admin-mode-badge,
+html[data-motion="ready"][data-role="student"] .brand-subtitle {
+  transition:
+    opacity 200ms var(--motion-ease-out),
+    transform 200ms var(--motion-ease),
+    visibility 0s,
     background-color var(--motion-theme-duration) var(--motion-ease-out),
     border-color var(--motion-theme-duration) var(--motion-ease-out);
 }
