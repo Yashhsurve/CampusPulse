@@ -1,9 +1,12 @@
-# Exclude dev-only, test, and local script files from Vercel deployment
+# Exclude dev-only, test, docs, and local script files from Vercel deployment
 dev-server.js
+playwright.config.js
 scripts/
 tests/
+docs/
 shared/tests/
 modules/*/tests/
+.github/
 .env
 .env.*
 !.env.example

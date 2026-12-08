@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dev dependencies
+        run: npm ci
+
+      - name: Static lint and format checks
+        run: |
+          npm run lint
+          npm run format
+
+      - name: Unit and integration test suite with coverage
+        run: npm run test:coverage
+
+      - name: Audit runtime dependency surface
+        run: npm audit --omit=dev
+
+      - name: Install Playwright Chromium
+        run: npx playwright install chromium --with-deps
+
+      - name: Playwright layout and axe-core accessibility suite
+        run: npm run test:e2e

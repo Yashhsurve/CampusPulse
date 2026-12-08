@@ -9,7 +9,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
 const ROOT = process.cwd();
-const IGNORE_DIRS = new Set(['.git', 'node_modules', '.vercel']);
+const IGNORE_DIRS = new Set(['.git', 'node_modules', '.vercel', 'playwright-report', 'test-results']);
 
 function collectJsFiles(dir) {
   const files = [];

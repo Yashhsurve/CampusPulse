@@ -81,6 +81,7 @@ test.describe('CampusPulse Role Switch, Sidebar Parity & Micro-Interactions', ()
           };
         });
 
+      await expect(page.locator('#admin-mode-badge')).toBeHidden();
       const studentMetrics = await measureGap();
       expect(studentMetrics.badgeVisibility).toBe('hidden');
       expect(studentMetrics.badgeAriaHidden).toBe('true');
@@ -88,6 +89,7 @@ test.describe('CampusPulse Role Switch, Sidebar Parity & Micro-Interactions', ()
 
       await page.click('#role-admin-btn');
       await expect(page.locator('html')).toHaveAttribute('data-role', 'admin');
+      await expect(page.locator('#admin-mode-badge')).toBeVisible();
       const adminMetrics = await measureGap();
 
       expect(adminMetrics.badgeVisibility).toBe('visible');

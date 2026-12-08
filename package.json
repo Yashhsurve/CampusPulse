@@ -1,18 +1,37 @@
 {
   "name": "campuspulse",
-  "version": "0.3.0",
-  "private": true,
-  "description": "Modular smart campus platform combining grievance triage, academic planning, and campus analytics.",
+  "version": "1.0.0",
+  "description": "Smart campus operations suite combining AI-assisted grievance triage, deadline-aware study planning, attendance risk simulation, and operations analytics.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/yashsurve/CampusPulse.git"
+  },
+  "homepage": "https://github.com/yashsurve/CampusPulse#readme",
+  "bugs": {
+    "url": "https://github.com/yashsurve/CampusPulse/issues"
+  },
+  "keywords": [
+    "campus",
+    "edtech",
+    "grievance-triage",
+    "study-planner",
+    "attendance-tracker",
+    "gemini-ai",
+    "accessibility",
+    "vanilla-js",
+    "vercel"
+  ],
   "type": "module",
   "scripts": {
     "start": "node --env-file-if-exists=.env dev-server.js",
     "dev": "node --env-file-if-exists=.env dev-server.js",
-    "lint": "node scripts/lint.js",
     "test": "node --test shared/tests/*.test.js modules/*/tests/*.test.js",
     "test:coverage": "node --test --experimental-test-coverage shared/tests/*.test.js modules/*/tests/*.test.js",
-    "test:phase1": "node --test shared/tests/*.test.js modules/grievance/tests/*.test.js",
-    "test:phase2": "node --test modules/planner/tests/*.test.js modules/attendance/tests/*.test.js",
-    "test:phase3": "node --test modules/analytics/tests/*.test.js"
+    "test:e2e": "npx playwright test",
+    "lint": "node scripts/lint.js",
+    "format": "node scripts/format.js",
+    "check": "npm run lint && npm test"
   },
   "engines": {
     "node": ">=20.0.0"
