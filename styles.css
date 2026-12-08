@@ -3,6 +3,54 @@
    Canvas #F7F6F2 | Surface #FFFFFF | Sidebar & Ink #141923 | Accent #D97706
    ========================================================================== */
 
+@property --sidebar-bg {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #141923;
+}
+
+@property --sidebar-subbar {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #1C2331;
+}
+
+@property --accent-sidebar {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #D97706;
+}
+
+@property --accent-on-light {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #D97706;
+}
+
+@property --btn-primary-bg {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #141923;
+}
+
+@property --btn-primary-hover {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #232C3D;
+}
+
+@property --btn-primary-border-hover {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #D97706;
+}
+
+@property --kpi-active-border {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #141923;
+}
+
 :root {
   /* Core Palette */
   --bg-canvas: #F7F6F2;
@@ -221,6 +269,17 @@ body {
   border: 1px solid var(--admin-badge-border);
   color: var(--admin-badge-text);
   white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(6px);
+  pointer-events: none;
+}
+
+[data-role="admin"] .admin-mode-badge {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(0);
+  pointer-events: auto;
 }
 
 .brand-text {
@@ -245,8 +304,9 @@ body {
   text-transform: uppercase;
 }
 
-/* Subtle Recessed Dark Role Switch */
+/* Subtle Recessed Dark Role Switch with Sliding Pill */
 .role-switch {
+  position: relative;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 3px;
@@ -256,7 +316,27 @@ body {
   padding: 3px;
 }
 
+.role-indicator {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc(50% - 4.5px);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  pointer-events: none;
+  z-index: 0;
+  transform: translateX(0);
+}
+
+[data-role="admin"] .role-indicator {
+  transform: translateX(calc(100% + 3px));
+}
+
 .role-btn {
+  position: relative;
+  z-index: 1;
   border: 0;
   background: transparent;
   color: #9CA3AF;
@@ -267,21 +347,17 @@ body {
   font-weight: 600;
   border-radius: 6px;
   cursor: pointer;
-  transition: background-color var(--transition-fast), color var(--transition-fast);
 }
 
 .role-btn:hover {
   color: #F3F4F6;
-  background: rgba(255, 255, 255, 0.06);
 }
 
 .role-btn[aria-pressed="true"] {
-  background: rgba(255, 255, 255, 0.14);
   color: #FFFFFF;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
-/* Sidebar Navigation with 3px Left Accent Bar */
+/* Sidebar Navigation with scaleY Active Accent Bar */
 .nav-tabs {
   display: flex;
   flex-direction: column;
@@ -290,15 +366,15 @@ body {
 }
 
 .nav-tab {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 11px;
   width: 100%;
   border: 0;
-  border-left: 3px solid transparent;
   background: transparent;
   color: #B8C1D1;
-  padding: 10px 12px;
+  padding: 10px 12px 10px 15px;
   min-height: 44px;
   border-radius: 0 6px 6px 0;
   font-family: var(--font-sans);
@@ -306,7 +382,19 @@ body {
   font-weight: 600;
   text-align: left;
   cursor: pointer;
-  transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.nav-tab::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 4px;
+  bottom: 4px;
+  width: 3px;
+  border-radius: 2px;
+  background-color: var(--accent-sidebar);
+  transform: scaleY(0);
+  transform-origin: center;
 }
 
 .nav-tab:hover {
@@ -316,8 +404,11 @@ body {
 
 .nav-tab[aria-selected="true"] {
   background: rgba(255, 255, 255, 0.07);
-  border-left-color: var(--accent-sidebar);
   color: #FFFFFF;
+}
+
+.nav-tab[aria-selected="true"]::before {
+  transform: scaleY(1);
 }
 
 .nav-tab[aria-selected="true"] .nav-icon {
@@ -1103,7 +1194,7 @@ textarea:hover {
   font-weight: 500;
 }
 
-/* 3px SLA Burn-down Bar along bottom edge */
+/* 3px SLA Burn-down Bar along bottom edge (SVG-backed, zero inline styles) */
 .sla-burndown {
   height: 3px;
   width: 100%;
@@ -1111,21 +1202,22 @@ textarea:hover {
   overflow: hidden;
 }
 
-.sla-burndown-fill {
-  height: 100%;
-  transition: width 220ms ease;
+.burndown-svg {
+  display: block;
+  width: 100%;
+  height: 3px;
 }
 
 .sla-fill-green {
-  background-color: var(--forest);
+  fill: var(--forest);
 }
 
 .sla-fill-amber {
-  background-color: var(--accent-amber);
+  fill: var(--accent-amber);
 }
 
 .sla-fill-breached {
-  background-color: var(--crimson);
+  fill: var(--crimson);
 }
 
 .empty-state {
@@ -1223,7 +1315,7 @@ textarea:hover {
 }
 
 .dist-bar {
-  display: flex;
+  display: block;
   height: 8px;
   width: 100%;
   border-radius: 4px;
@@ -1231,20 +1323,38 @@ textarea:hover {
   background: var(--border);
 }
 
-.dist-seg {
-  height: 100%;
+.dist-svg {
+  display: block;
+  width: 100%;
+  height: 8px;
 }
 
 .dist-high {
-  background-color: var(--forest);
+  fill: var(--forest);
 }
 
 .dist-mid {
-  background-color: var(--accent-amber);
+  fill: var(--accent-amber);
 }
 
 .dist-low {
-  background-color: var(--crimson);
+  fill: var(--crimson);
+}
+
+.legend-ink {
+  color: var(--ink-primary);
+}
+
+.legend-forest {
+  color: var(--forest);
+}
+
+.legend-crimson {
+  color: var(--crimson);
+}
+
+.legend-muted {
+  color: var(--ink-secondary);
 }
 
 .dist-text {
@@ -1376,16 +1486,24 @@ textarea:hover {
 
   .nav-tab {
     width: auto;
-    border-left: 0;
-    border-bottom: 3px solid transparent;
     border-radius: 6px 6px 0 0;
-    padding: 9px 14px;
+    padding: 9px 14px 11px;
     white-space: nowrap;
   }
 
-  .nav-tab[aria-selected="true"] {
-    border-left-color: transparent;
-    border-bottom-color: var(--accent-sidebar);
+  .nav-tab::before {
+    left: 6px;
+    right: 6px;
+    top: auto;
+    bottom: 0;
+    width: auto;
+    height: 3px;
+    transform: scaleX(0);
+    transform-origin: center;
+  }
+
+  .nav-tab[aria-selected="true"]::before {
+    transform: scaleX(1);
   }
 
   .main-area {
@@ -1551,17 +1669,24 @@ textarea:hover {
     justify-content: center;
     align-items: center;
     gap: 4px;
-    padding: 6px 4px;
+    padding: 6px 4px 8px;
     min-height: 52px;
-    border-left: 0;
-    border-bottom: 2px solid transparent;
     border-radius: 6px;
     text-align: center;
   }
 
-  .nav-tab[aria-selected="true"] {
-    border-left-color: transparent;
-    border-bottom-color: var(--accent-sidebar);
+  .nav-tab::before {
+    left: 10px;
+    right: 10px;
+    top: auto;
+    bottom: 2px;
+    width: auto;
+    height: 2px;
+    transform: scaleX(0);
+  }
+
+  .nav-tab[aria-selected="true"]::before {
+    transform: scaleX(1);
   }
 
   .nav-label {
@@ -1630,19 +1755,496 @@ textarea:hover {
 }
 
 /* ==========================================================================
+   Role-switch motion
+   ========================================================================== */
+
+:root {
+  --motion-pill-duration: 260ms;
+  --motion-theme-duration: 240ms;
+  --motion-nav-out-duration: 120ms;
+  --motion-nav-in-duration: 200ms;
+  --motion-stagger: 30ms;
+  --motion-view-out-duration: 120ms;
+  --motion-view-in-duration: 220ms;
+  --motion-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --motion-ease-out: ease-out;
+}
+
+/* View Transitions API workspace cross-fade + 8px slide */
+html[data-motion="ready"] .main-area {
+  view-transition-name: workspace;
+}
+
+::view-transition-old(workspace) {
+  animation: roleViewOut var(--motion-view-out-duration) var(--motion-ease-out) both;
+}
+
+::view-transition-new(workspace) {
+  animation: roleViewIn var(--motion-view-in-duration) var(--motion-ease) both;
+}
+
+@keyframes roleViewOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes roleViewIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Gated on data-motion="ready" so initial page load / reload never animates */
+html[data-motion="ready"] .role-indicator {
+  transition: transform var(--motion-pill-duration) var(--motion-ease);
+}
+
+html[data-motion="ready"] .role-btn {
+  transition: color var(--motion-theme-duration) var(--motion-ease-out);
+}
+
+html[data-motion="ready"] .sidebar,
+html[data-motion="ready"] .sidebar-top,
+html[data-motion="ready"] .sidebar-footer,
+html[data-motion="ready"] .btn-primary,
+html[data-motion="ready"] .kpi-card,
+html[data-motion="ready"] .panel-highlight,
+html[data-motion="ready"] .triage-preview-strip,
+html[data-motion="ready"] .badge-ai-chip {
+  transition:
+    background-color var(--motion-theme-duration) var(--motion-ease-out),
+    border-color var(--motion-theme-duration) var(--motion-ease-out),
+    color var(--motion-theme-duration) var(--motion-ease-out),
+    transform var(--micro-hover-duration) var(--motion-ease-out);
+}
+
+html[data-motion="ready"] .admin-mode-badge {
+  transition:
+    opacity var(--motion-theme-duration) var(--motion-ease-out),
+    transform var(--motion-theme-duration) var(--motion-ease),
+    background-color var(--motion-theme-duration) var(--motion-ease-out),
+    border-color var(--motion-theme-duration) var(--motion-ease-out);
+}
+
+html[data-motion="ready"] .nav-tab {
+  transition:
+    opacity var(--motion-nav-in-duration) var(--motion-ease),
+    transform var(--motion-nav-in-duration) var(--motion-ease),
+    background-color var(--motion-theme-duration) var(--motion-ease-out),
+    color var(--motion-theme-duration) var(--motion-ease-out);
+}
+
+html[data-motion="ready"] .nav-tab::before {
+  transition:
+    transform var(--motion-nav-in-duration) var(--motion-ease),
+    background-color var(--motion-theme-duration) var(--motion-ease-out);
+}
+
+/* Staggered nav exit & enter on role swap (desktop sidebar + mobile bottom bar) */
+html[data-motion="ready"] .nav-tabs.is-nav-exiting .nav-tab {
+  opacity: 0;
+  transform: translateY(6px);
+  transition-duration: var(--motion-nav-out-duration);
+  transition-delay: 0ms;
+}
+
+html[data-motion="ready"] .nav-tabs.is-nav-entering .nav-tab {
+  animation: navItemEnter var(--motion-nav-in-duration) var(--motion-ease) both;
+}
+
+html[data-motion="ready"] .nav-tabs.is-nav-entering .nav-tab[data-stagger="0"] {
+  animation-delay: 0ms;
+}
+
+html[data-motion="ready"] .nav-tabs.is-nav-entering .nav-tab[data-stagger="1"] {
+  animation-delay: var(--motion-stagger);
+}
+
+html[data-motion="ready"] .nav-tabs.is-nav-entering .nav-tab[data-stagger="2"] {
+  animation-delay: calc(var(--motion-stagger) * 2);
+}
+
+html[data-motion="ready"] .nav-tabs.is-nav-entering .nav-tab[data-stagger="3"] {
+  animation-delay: calc(var(--motion-stagger) * 3);
+}
+
+@keyframes navItemEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* CSS fallback for main content transition when View Transitions API is unavailable */
+html[data-motion="ready"] .main-area.is-view-exiting {
+  opacity: 0;
+  transition: opacity var(--motion-view-out-duration) var(--motion-ease-out);
+}
+
+html[data-motion="ready"] .main-area.is-view-entering {
+  animation: roleViewIn var(--motion-view-in-duration) var(--motion-ease) both;
+}
+
+/* ==========================================================================
+   Micro-interactions
+   ========================================================================== */
+
+:root {
+  --micro-hover-duration: 150ms;
+  --micro-filter-duration: 150ms;
+  --micro-ticket-duration: 240ms;
+  --micro-highlight-duration: 600ms;
+  --micro-bar-duration: 340ms;
+  --micro-pulse-duration: 380ms;
+  --micro-toast-duration: 220ms;
+}
+
+/* 1. Submit button spinner + new ticket slide-up */
+.btn-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #FFFFFF;
+  border-radius: 50%;
+  animation: spin 700ms linear infinite;
+  flex-shrink: 0;
+}
+
+.is-ticket-entering {
+  animation: ticketEnter var(--micro-ticket-duration) var(--motion-ease) both;
+}
+
+@keyframes ticketEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 2. Admin status update: badge cross-fade + pseudo-element card highlight flash */
+.ticket-card,
+.queue-card {
+  position: relative;
+}
+
+.is-ticket-updated::after,
+.is-plan-updated::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-color: var(--accent-on-light);
+  opacity: 0;
+  pointer-events: none;
+  animation: cardFlash var(--micro-highlight-duration) var(--motion-ease-out) both;
+}
+
+@keyframes cardFlash {
+  0% {
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.14;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.is-badge-updated {
+  animation: badgeCrossFade 200ms var(--motion-ease-out) both;
+}
+
+@keyframes badgeCrossFade {
+  from {
+    opacity: 0.25;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* 3. KPI numeric count-up visual layer (real DOM text stays final for AT) */
+.kpi-value.is-counting {
+  font-size: 0;
+}
+
+.kpi-value.is-counting::before {
+  content: attr(data-display);
+  font-size: 26px;
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  line-height: 1.15;
+  color: inherit;
+}
+
+/* 4. KPI filter button press scale + filtered list fade */
+button.kpi-btn {
+  transition:
+    transform var(--micro-hover-duration) var(--motion-ease-out),
+    border-color var(--micro-hover-duration) var(--motion-ease-out),
+    background-color var(--motion-theme-duration) var(--motion-ease-out);
+}
+
+button.kpi-btn:hover {
+  transform: translateY(-1px);
+}
+
+button.kpi-btn:active {
+  transform: scale(0.97);
+}
+
+.is-list-fading {
+  animation: listFade var(--micro-filter-duration) var(--motion-ease-out) both;
+}
+
+@keyframes listFade {
+  from {
+    opacity: 0.4;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* 5. One-time grow-in on SLA burn-down, distribution & analytics chart bars */
+.animate-bars-once .sla-burndown-fill,
+.animate-bars-once .dist-seg,
+.animate-bars-once .chart-bar-h {
+  transform-origin: left center;
+  transform-box: fill-box;
+  animation: barGrowX var(--micro-bar-duration) var(--motion-ease) both;
+}
+
+.animate-bars-once .chart-bar-v {
+  transform-origin: bottom center;
+  transform-box: fill-box;
+  animation: barGrowY var(--micro-bar-duration) var(--motion-ease) both;
+}
+
+@keyframes barGrowX {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes barGrowY {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+/* 6. Study planner re-planned block slide + highlight */
+.is-plan-updated {
+  animation: planSlide 220ms var(--motion-ease) both;
+}
+
+@keyframes planSlide {
+  from {
+    opacity: 0.65;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 7. Toast notification */
+.toast-region {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 100;
+  pointer-events: none;
+  max-width: min(380px, calc(100vw - 28px));
+}
+
+.toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-control);
+  background: var(--sidebar-bg);
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-left: 3px solid var(--accent-sidebar);
+  box-shadow: var(--shadow-popover);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.toast-close {
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.08);
+  color: #FFFFFF;
+  border-radius: 6px;
+  padding: 5px 10px;
+  min-height: 32px;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.toast-close:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.is-toast-entering {
+  animation: toastIn var(--micro-toast-duration) var(--motion-ease) both;
+}
+
+.is-toast-leaving {
+  animation: toastOut var(--micro-toast-duration) var(--motion-ease-out) both;
+}
+
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes toastOut {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* 8. Single soft pulse for newly appearing breach or hotspot badge */
+.is-badge-pulse-once {
+  animation: softPulseOnce var(--micro-pulse-duration) var(--motion-ease-out) 1;
+}
+
+@keyframes softPulseOnce {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.06);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* 9. Button lift/press and tooltip fade+scale from 0.97 */
+.btn {
+  transition:
+    transform var(--micro-hover-duration) var(--motion-ease-out),
+    background-color var(--micro-hover-duration) var(--motion-ease-out),
+    color var(--micro-hover-duration) var(--motion-ease-out),
+    border-color var(--micro-hover-duration) var(--motion-ease-out);
+}
+
+.btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.priority-tooltip {
+  transform: scale(0.97) translateY(4px);
+  transition:
+    opacity var(--micro-hover-duration) var(--motion-ease-out),
+    transform var(--micro-hover-duration) var(--motion-ease-out);
+}
+
+.priority-tip-wrap:hover .priority-tooltip,
+.priority-tip-wrap:focus-within .priority-tooltip {
+  transform: scale(1) translateY(0);
+}
+
+@media (max-width: 639px) {
+  .kpi-value.is-counting::before {
+    font-size: 22px;
+  }
+
+  .toast-region {
+    right: 14px;
+    left: 14px;
+    bottom: calc(74px + env(safe-area-inset-bottom));
+    max-width: none;
+  }
+}
+
+/* ==========================================================================
    Reduced Motion Preference
    ========================================================================== */
 
 @media (prefers-reduced-motion: reduce) {
   .module-panel.is-active,
   .spinner,
-  .badge-ai-chip.is-live .ai-dot {
-    animation: none;
+  .btn-spinner,
+  .badge-ai-chip.is-live .ai-dot,
+  .is-ticket-entering,
+  .is-ticket-updated::after,
+  .is-plan-updated,
+  .is-plan-updated::after,
+  .is-badge-updated,
+  .is-list-fading,
+  .is-toast-entering,
+  .is-toast-leaving,
+  .is-badge-pulse-once,
+  .animate-bars-once .sla-burndown-fill,
+  .animate-bars-once .dist-seg,
+  .animate-bars-once .chart-bar-h,
+  .animate-bars-once .chart-bar-v,
+  html[data-motion="ready"] .nav-tabs.is-nav-entering .nav-tab,
+  html[data-motion="ready"] .main-area.is-view-entering {
+    animation: none !important;
+  }
+
+  ::view-transition-old(workspace),
+  ::view-transition-new(workspace) {
+    animation: none !important;
   }
 
   *,
   *::before,
   *::after {
     transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
   }
 }

@@ -1,6 +1,7 @@
 import { getRole, setRole, onRoleChange, ROLES } from './shared/role.js';
 import { resetDemoData } from './shared/storage.js';
 import { checkApiHealth } from './shared/ai-client.js';
+import { prefersReducedMotion, showToast } from './shared/ui-motion.js';
 import { mountGrievanceModule } from './modules/grievance/ui/grievance-ui.js';
 import { mountPlannerModule } from './modules/planner/ui/planner-ui.js';
 import { mountAttendanceModule } from './modules/attendance/ui/attendance-ui.js';
@@ -8,6 +9,8 @@ import { mountAnalyticsModule } from './modules/analytics/ui/analytics-ui.js';
 import { mountCalendarModule } from './modules/calendar/ui/calendar-ui.js';
 import { mountAttendanceOverviewModule } from './modules/attendance-overview/ui/attendance-overview-ui.js';
 
+const navTabsEl = document.querySelector('.nav-tabs');
+const mainAreaEl = document.getElementById('main-content');
 const tabButtons = Array.from(document.querySelectorAll('.nav-tab'));
 const panels = {
   grievance: document.getElementById('panel-grievance'),
@@ -27,6 +30,11 @@ const aiBadge = document.getElementById('ai-mode-badge');
 
 const mountedModules = {};
 let activeTab = 'grievance';
+let roleSwapTimer = null;
+let navEnterCleanupTimer = null;
+let viewEnterCleanupTimer = null;
+let activeViewTransition = null;
+let transitionSeq = 0;
 
 function announce(message) {
   if (!announcer) return;
@@ -48,14 +56,21 @@ function applyRoleChrome(role) {
   adminBtn.setAttribute('aria-pressed', String(isAdmin));
 
   if (adminModeBadge) {
-    adminModeBadge.hidden = !isAdmin;
+    adminModeBadge.setAttribute('aria-hidden', String(!isAdmin));
   }
 
-  // Update nav visibility and role-specific labels
+  let visibleIndex = 0;
   tabButtons.forEach((btn) => {
     const allowedRoles = (btn.dataset.roles || '').split(',');
     const visible = allowedRoles.includes(role);
     btn.hidden = !visible;
+
+    if (visible) {
+      btn.setAttribute('data-stagger', String(visibleIndex));
+      visibleIndex += 1;
+    } else {
+      btn.removeAttribute('data-stagger');
+    }
 
     if (btn.dataset.tab === 'grievance') {
       const label = btn.querySelector('.nav-label');
@@ -65,7 +80,6 @@ function applyRoleChrome(role) {
     }
   });
 
-  // Security & isolation: Student role must never render admin panels
   if (!isAdmin) {
     if (panels.calendar) {
       panels.calendar.innerHTML = '';
@@ -83,7 +97,6 @@ function applyRoleChrome(role) {
 function ensureModuleMounted(tabId) {
   const role = getRole();
 
-  // Guard against rendering admin-only panels while in student mode
   if (role !== ROLES.ADMIN && (tabId === 'calendar' || tabId === 'admin-attendance')) {
     return;
   }
@@ -159,6 +172,92 @@ function switchTab(nextTab, { focusHeading = true } = {}) {
   }
 }
 
+function clearPendingRoleTransitions() {
+  if (roleSwapTimer) {
+    clearTimeout(roleSwapTimer);
+    roleSwapTimer = null;
+  }
+  if (navEnterCleanupTimer) {
+    clearTimeout(navEnterCleanupTimer);
+    navEnterCleanupTimer = null;
+  }
+  if (viewEnterCleanupTimer) {
+    clearTimeout(viewEnterCleanupTimer);
+    viewEnterCleanupTimer = null;
+  }
+  if (activeViewTransition && typeof activeViewTransition.skipTransition === 'function') {
+    try {
+      activeViewTransition.skipTransition();
+    } catch {
+      // Ignore already-finished transition
+    }
+    activeViewTransition = null;
+  }
+  navTabsEl?.classList.remove('is-nav-exiting', 'is-nav-entering');
+  mainAreaEl?.classList.remove('is-view-exiting', 'is-view-entering');
+}
+
+function runRoleTransition(role) {
+  transitionSeq += 1;
+  const seq = transitionSeq;
+  clearPendingRoleTransitions();
+
+  // Reduced motion or pre-ready boot: instant deterministic DOM switch
+  if (prefersReducedMotion() || document.documentElement.getAttribute('data-motion') !== 'ready') {
+    applyRoleChrome(role);
+    switchTab('grievance', { focusHeading: true });
+    return;
+  }
+
+  // Start sliding role indicator + theme color transition immediately
+  document.documentElement.setAttribute('data-role', role);
+  studentBtn.setAttribute('aria-pressed', String(role !== ROLES.ADMIN));
+  adminBtn.setAttribute('aria-pressed', String(role === ROLES.ADMIN));
+  if (adminModeBadge) {
+    adminModeBadge.setAttribute('aria-hidden', String(role !== ROLES.ADMIN));
+  }
+
+  const useViewTransition = typeof document.startViewTransition === 'function';
+  navTabsEl?.classList.add('is-nav-exiting');
+  if (!useViewTransition) {
+    mainAreaEl?.classList.add('is-view-exiting');
+  }
+
+  roleSwapTimer = setTimeout(() => {
+    roleSwapTimer = null;
+    if (seq !== transitionSeq) return;
+
+    const commitSwap = () => {
+      navTabsEl?.classList.remove('is-nav-exiting');
+      applyRoleChrome(role);
+      switchTab('grievance', { focusHeading: true });
+      navTabsEl?.classList.add('is-nav-entering');
+    };
+
+    if (useViewTransition) {
+      activeViewTransition = document.startViewTransition(commitSwap);
+      activeViewTransition.finished
+        .catch(() => {})
+        .finally(() => {
+          if (seq === transitionSeq) activeViewTransition = null;
+        });
+    } else {
+      mainAreaEl?.classList.remove('is-view-exiting');
+      commitSwap();
+      mainAreaEl?.classList.add('is-view-entering');
+      viewEnterCleanupTimer = setTimeout(() => {
+        mainAreaEl?.classList.remove('is-view-entering');
+        viewEnterCleanupTimer = null;
+      }, 240);
+    }
+
+    navEnterCleanupTimer = setTimeout(() => {
+      navTabsEl?.classList.remove('is-nav-entering');
+      navEnterCleanupTimer = null;
+    }, 320);
+  }, 120);
+}
+
 // Role switching
 studentBtn.addEventListener('click', () => {
   setRole(ROLES.STUDENT);
@@ -171,9 +270,7 @@ adminBtn.addEventListener('click', () => {
 });
 
 onRoleChange((role) => {
-  applyRoleChrome(role);
-  // Reset to default module for the selected role (Triage Queue for Admin, Grievances for Student)
-  switchTab('grievance', { focusHeading: true });
+  runRoleTransition(role);
 });
 
 // Keyboard-accessible tab navigation across visible role tabs
@@ -209,12 +306,19 @@ resetBtn.addEventListener('click', () => {
   resetDemoData();
   mountedModules[activeTab]?.refresh();
   announce('Demo campus data restored.');
+  showToast('Demo campus data restored.');
 });
 
-// Initialize
+// Initialize cleanly with zero boot animation
 const initialRole = getRole();
 applyRoleChrome(initialRole);
 switchTab('grievance', { focusHeading: false });
+
+requestAnimationFrame(() => {
+  requestAnimationFrame(() => {
+    document.documentElement.setAttribute('data-motion', 'ready');
+  });
+});
 
 checkApiHealth().then((health) => {
   if (!aiBadge) return;

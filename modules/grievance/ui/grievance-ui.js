@@ -2,6 +2,7 @@ import { CAMPUS_LOCATIONS } from '../../../shared/seed.js';
 import { loadState, updateStateSlice } from '../../../shared/storage.js';
 import { getRole, ROLES } from '../../../shared/role.js';
 import { callSharedAi } from '../../../shared/ai-client.js';
+import { animateKpiCounts, showToast } from '../../../shared/ui-motion.js';
 import { escapeHtml, formatDateTime, formatHoursCompact, generateId } from '../../../shared/utils.js';
 import {
   GRIEVANCE_STATUSES,
@@ -27,21 +28,23 @@ const ICONS = {
   kpiDone: `<svg class="kpi-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>`
 };
 
-function renderStatusChip(status) {
+function renderStatusChip(status, animateBadge = false) {
+  const extra = animateBadge ? ' is-badge-updated' : '';
   if (status === 'Resolved') {
-    return `<span class="badge badge-success">${ICONS.check}<span>${escapeHtml(status)}</span></span>`;
+    return `<span class="badge badge-success${extra}">${ICONS.check}<span>${escapeHtml(status)}</span></span>`;
   }
   if (status === 'In Progress') {
-    return `<span class="badge badge-info">${ICONS.progress}<span>${escapeHtml(status)}</span></span>`;
+    return `<span class="badge badge-info${extra}">${ICONS.progress}<span>${escapeHtml(status)}</span></span>`;
   }
-  return `<span class="badge badge-warn">${ICONS.clock}<span>${escapeHtml(status)}</span></span>`;
+  return `<span class="badge badge-warn${extra}">${ICONS.clock}<span>${escapeHtml(status)}</span></span>`;
 }
 
-function renderSlaChip(sla) {
+function renderSlaChip(sla, pulseOnce = false) {
   const slaStatus = sla.slaStatus;
+  const pulseClass = pulseOnce ? ' is-badge-pulse-once' : '';
   if (slaStatus === 'SLA Breached') {
     const overText = formatHoursCompact(sla.remainingHours);
-    return `<span class="badge badge-danger">${ICONS.alert}<span>SLA Breached, ${escapeHtml(overText)} over</span></span>`;
+    return `<span class="badge badge-danger${pulseClass}">${ICONS.alert}<span>SLA Breached, ${escapeHtml(overText)} over</span></span>`;
   }
   if (slaStatus === 'Breached (Resolved)') {
     return `<span class="badge badge-danger">${ICONS.alert}<span>${escapeHtml(slaStatus)}</span></span>`;
@@ -95,7 +98,9 @@ function renderBurndownBar(ticket, nowMs) {
 
   return `
     <div class="sla-burndown" role="img" aria-label="${escapeHtml(burn.label)}" title="${escapeHtml(burn.label)}">
-      <div class="sla-burndown-fill ${fillClass}" style="width: ${widthPct}%;"></div>
+      <svg class="burndown-svg" viewBox="0 0 100 3" preserveAspectRatio="none" aria-hidden="true">
+        <rect class="sla-burndown-fill ${fillClass}" x="0" y="0" width="${widthPct}" height="3" />
+      </svg>
     </div>
   `;
 }
@@ -150,13 +155,22 @@ function formatPreviewHtml(preview) {
 export function mountGrievanceModule(container, { announce }) {
   let statusFilter = 'active';
   let departmentFilter = 'all';
-  let adminKpiFilter = null; // null | 'active' | 'breached' | 'hotspots' | 'resolved'
-  let studentKpiFilter = null; // null | 'mine' | 'open' | 'breached' | 'resolved'
+  let adminKpiFilter = null;
+  let studentKpiFilter = null;
   let lastTriageBanner = null;
   let formError = '';
   let isSubmitting = false;
   let draftInput = { title: '', location: '', description: '' };
   let previewDebounceTimer = null;
+
+  // Micro-interaction state (never runs on initial restored load)
+  let hasInitialized = false;
+  let hasAnimatedBars = false;
+  let lastSubmittedTicketId = null;
+  let lastUpdatedTicketId = null;
+  let justFiltered = false;
+  const seenBreachIds = new Set();
+  const seenHotspotKeys = new Set();
 
   function render() {
     const state = loadState();
@@ -166,14 +180,50 @@ export function mountGrievanceModule(container, { announce }) {
     const sorted = sortAdminTriageQueue(enriched);
     const hotspots = detectHotspots(enriched);
 
-    if (role === ROLES.ADMIN) {
-      renderAdminView(sorted, hotspots, nowMs);
+    const newBreachIds = new Set();
+    const newHotspotKeys = new Set();
+
+    if (!hasInitialized) {
+      for (const g of sorted) {
+        if (g.sla?.isBreached && g.status !== 'Resolved') seenBreachIds.add(g.id);
+      }
+      for (const h of hotspots) {
+        seenHotspotKeys.add(`${h.location}::${h.category}`);
+      }
     } else {
-      renderStudentView(sorted, state.profile, state.grievances, nowMs);
+      for (const g of sorted) {
+        if (g.sla?.isBreached && g.status !== 'Resolved' && !seenBreachIds.has(g.id)) {
+          newBreachIds.add(g.id);
+          seenBreachIds.add(g.id);
+        }
+      }
+      for (const h of hotspots) {
+        const hk = `${h.location}::${h.category}`;
+        if (!seenHotspotKeys.has(hk)) {
+          newHotspotKeys.add(hk);
+          seenHotspotKeys.add(hk);
+        }
+      }
     }
+
+    container.classList.toggle('animate-bars-once', !hasAnimatedBars);
+
+    if (role === ROLES.ADMIN) {
+      renderAdminView(sorted, hotspots, nowMs, newBreachIds, newHotspotKeys);
+      animateKpiCounts(container, 'grv-admin');
+    } else {
+      renderStudentView(sorted, state.profile, state.grievances, nowMs, newBreachIds);
+      animateKpiCounts(container, 'grv-student');
+    }
+
+    hasInitialized = true;
+    hasAnimatedBars = true;
+    lastSubmittedTicketId = null;
+    lastUpdatedTicketId = null;
+    justFiltered = false;
   }
 
-  function renderStudentView(sorted, profile, rawGrievances, nowMs) {
+  function renderStudentView(sorted, profile, rawGrievances, nowMs, newBreachIds) {
     const myTickets = sorted.filter((g) => g.submittedBy === profile.rollNumber || g.submittedBy === 'Student');
     const otherActive = sorted.filter((g) => g.submittedBy !== profile.rollNumber && g.status !== 'Resolved').slice(0, 4);
     const openItems = sorted.filter((g) => g.status !== 'Resolved');
@@ -203,6 +253,8 @@ export function mountGrievanceModule(container, { announce }) {
       filteredHeading = `Filtered: Resolved Tickets (${filteredList.length})`;
     }
 
+    const listFadeClass = justFiltered ? ' is-list-fading' : '';
+
     container.innerHTML = `
       <header class="module-header">
         <div class="module-header-copy">
@@ -217,38 +269,28 @@ export function mountGrievanceModule(container, { announce }) {
       <section class="kpi-grid" aria-label="Grievance summary filters">
         <button type="button" class="kpi-card kpi-btn" data-student-kpi="mine" aria-pressed="${String(studentKpiFilter === 'mine')}">
           <div class="kpi-head"><span class="kpi-label">Your Tickets</span>${ICONS.kpiDone}</div>
-          <strong class="kpi-value">${myTickets.length}</strong>
+          <strong class="kpi-value" data-kpi-key="mine">${myTickets.length}</strong>
           <span class="kpi-micro">${myActiveCount} currently active</span>
         </button>
 
         <button type="button" class="kpi-card kpi-btn" data-student-kpi="open" aria-pressed="${String(studentKpiFilter === 'open')}">
           <div class="kpi-head"><span class="kpi-label">Campus Open Issues</span>${ICONS.kpiOpen}</div>
-          <strong class="kpi-value">${openItems.length}</strong>
+          <strong class="kpi-value" data-kpi-key="open">${openItems.length}</strong>
           <span class="kpi-micro">${escapeHtml(openMicro)}</span>
         </button>
 
         <button type="button" class="kpi-card kpi-btn" data-student-kpi="breached" aria-pressed="${String(studentKpiFilter === 'breached')}">
           <div class="kpi-head"><span class="kpi-label">SLA Breached</span>${ICONS.kpiBreach}</div>
-          <strong class="kpi-value ${breachedItems.length > 0 ? 'text-danger' : ''}">${breachedItems.length}</strong>
+          <strong class="kpi-value ${breachedItems.length > 0 ? 'text-danger' : ''}" data-kpi-key="breached">${breachedItems.length}</strong>
           <span class="kpi-micro">${escapeHtml(breachMicro)}</span>
         </button>
 
         <button type="button" class="kpi-card kpi-btn" data-student-kpi="resolved" aria-pressed="${String(studentKpiFilter === 'resolved')}">
           <div class="kpi-head"><span class="kpi-label">Avg Resolution</span>${ICONS.kpiHotspot}</div>
-          <strong class="kpi-value">${escapeHtml(avgResolution)}</strong>
+          <strong class="kpi-value" data-kpi-key="avg-res">${escapeHtml(avgResolution)}</strong>
           <span class="kpi-micro">Target: under 12h · ${resolvedItems.length} resolved</span>
         </button>
       </section>
-
-      ${isSubmitting ? `
-        <div class="panel panel-loading" role="status" aria-live="polite">
-          <span class="spinner" aria-hidden="true"></span>
-          <div>
-            <strong>AI is triaging your complaint...</strong>
-            <p class="small-text muted mt-1">Classifying category, urgency, and safety risk before routing to the department.</p>
-          </div>
-        </div>
-      ` : ''}
 
       ${lastTriageBanner ? `
         <div class="panel panel-highlight" role="status" aria-live="polite">
@@ -316,8 +358,8 @@ export function mountGrievanceModule(container, { announce }) {
             </div>
 
             <div class="form-actions">
-              <button type="submit" class="btn btn-primary" ${isSubmitting ? 'disabled' : ''}>
-                ${isSubmitting ? 'AI is triaging...' : 'Submit Grievance'}
+              <button type="submit" id="grv-submit-btn" class="btn btn-primary" aria-busy="${String(isSubmitting)}" ${isSubmitting ? 'disabled' : ''}>
+                ${isSubmitting ? '<span class="btn-spinner" aria-hidden="true"></span><span>AI is triaging...</span>' : '<span>Submit Grievance</span>'}
               </button>
             </div>
           </form>
@@ -330,13 +372,13 @@ export function mountGrievanceModule(container, { announce }) {
               <button type="button" class="btn btn-ghost btn-sm" id="student-clear-kpi">Clear Filter</button>
             </div>
             ${filteredList.length === 0 ? `
-              <div class="empty-state">
+              <div class="empty-state${listFadeClass}">
                 ${ICONS.inbox}
                 <p class="small-text">No tickets match this KPI filter.</p>
               </div>
             ` : `
-              <ul class="ticket-list">
-                ${filteredList.map((t) => renderTicketItem(t, nowMs)).join('')}
+              <ul class="ticket-list${listFadeClass}">
+                ${filteredList.map((t) => renderTicketItem(t, nowMs, newBreachIds)).join('')}
               </ul>
             `}
           ` : `
@@ -344,13 +386,13 @@ export function mountGrievanceModule(container, { announce }) {
               <h2 id="my-tickets-heading">Your Submitted Tickets (${myTickets.length})</h2>
             </div>
             ${myTickets.length === 0 ? `
-              <div class="empty-state">
+              <div class="empty-state${listFadeClass}">
                 ${ICONS.inbox}
                 <p class="small-text">You have not submitted any tickets yet. Use the form to report an issue.</p>
               </div>
             ` : `
-              <ul class="ticket-list">
-                ${myTickets.map((t) => renderTicketItem(t, nowMs)).join('')}
+              <ul class="ticket-list${listFadeClass}">
+                ${myTickets.map((t) => renderTicketItem(t, nowMs, newBreachIds)).join('')}
               </ul>
             `}
 
@@ -362,7 +404,7 @@ export function mountGrievanceModule(container, { announce }) {
               </div>
             ` : `
               <ul class="ticket-list">
-                ${otherActive.map((t) => renderTicketItem(t, nowMs)).join('')}
+                ${otherActive.map((t) => renderTicketItem(t, nowMs, newBreachIds)).join('')}
               </ul>
             `}
           `}
@@ -373,7 +415,7 @@ export function mountGrievanceModule(container, { announce }) {
     bindStudentEvents();
   }
 
-  function renderTicketItem(t, nowMs) {
+  function renderTicketItem(t, nowMs, newBreachIds) {
     const remainingText =
       t.status === 'Resolved'
         ? `Resolved in ${formatHoursCompact(t.sla.elapsedHours)}`
@@ -381,15 +423,18 @@ export function mountGrievanceModule(container, { announce }) {
           ? `Overdue by ${formatHoursCompact(t.sla.remainingHours)}`
           : `${formatHoursCompact(t.sla.remainingHours)} left`;
 
+    const enterClass = lastSubmittedTicketId === t.id ? ' is-ticket-entering' : '';
+    const pulseBreach = newBreachIds.has(t.id);
+
     return `
-      <li class="ticket-card ${getUrgencyBarClass(t)}">
+      <li class="ticket-card ${getUrgencyBarClass(t)}${enterClass}">
         <div class="ticket-body">
           <div class="panel-row-between wrap-gap">
             <span class="ticket-id">${escapeHtml(t.id)} · ${escapeHtml(t.location)}</span>
             <div class="badge-group">
               ${renderPriorityBadge(t)}
               ${renderStatusChip(t.status)}
-              ${renderSlaChip(t.sla)}
+              ${renderSlaChip(t.sla, pulseBreach)}
             </div>
           </div>
           <div class="ticket-title">${escapeHtml(t.title)}</div>
@@ -408,7 +453,7 @@ export function mountGrievanceModule(container, { announce }) {
     `;
   }
 
-  function renderAdminView(sorted, hotspots, nowMs) {
+  function renderAdminView(sorted, hotspots, nowMs, newBreachIds, newHotspotKeys) {
     const activeItems = sorted.filter((g) => g.status !== 'Resolved');
     const breachedItems = activeItems.filter((g) => g.sla.isBreached);
     const resolvedItems = sorted.filter((g) => g.status === 'Resolved');
@@ -432,6 +477,8 @@ export function mountGrievanceModule(container, { announce }) {
       return true;
     });
 
+    const listFadeClass = justFiltered ? ' is-list-fading' : '';
+
     container.innerHTML = `
       <header class="module-header">
         <div class="module-header-copy">
@@ -446,25 +493,25 @@ export function mountGrievanceModule(container, { announce }) {
       <section class="kpi-grid" aria-label="Grievance KPI summary filters">
         <button type="button" class="kpi-card kpi-btn" data-admin-kpi="active" aria-pressed="${String(adminKpiFilter === 'active')}">
           <div class="kpi-head"><span class="kpi-label">Active Tickets</span>${ICONS.kpiOpen}</div>
-          <strong class="kpi-value">${activeItems.length}</strong>
+          <strong class="kpi-value" data-kpi-key="active">${activeItems.length}</strong>
           <span class="kpi-micro">${escapeHtml(activeMicro)}</span>
         </button>
 
         <button type="button" class="kpi-card kpi-btn" data-admin-kpi="breached" aria-pressed="${String(adminKpiFilter === 'breached')}">
           <div class="kpi-head"><span class="kpi-label">SLA Breached (Active)</span>${ICONS.kpiBreach}</div>
-          <strong class="kpi-value ${breachedItems.length > 0 ? 'text-danger' : ''}">${breachedItems.length}</strong>
+          <strong class="kpi-value ${breachedItems.length > 0 ? 'text-danger' : ''}" data-kpi-key="breached">${breachedItems.length}</strong>
           <span class="kpi-micro">${escapeHtml(breachMicro)}</span>
         </button>
 
         <button type="button" class="kpi-card kpi-btn" data-admin-kpi="hotspots" aria-pressed="${String(adminKpiFilter === 'hotspots')}">
           <div class="kpi-head"><span class="kpi-label">Active Hotspots</span>${ICONS.kpiHotspot}</div>
-          <strong class="kpi-value">${highHotspots.length}</strong>
+          <strong class="kpi-value" data-kpi-key="hotspots">${highHotspots.length}</strong>
           <span class="kpi-micro">${escapeHtml(hotspotMicro)}</span>
         </button>
 
         <button type="button" class="kpi-card kpi-btn" data-admin-kpi="resolved" aria-pressed="${String(adminKpiFilter === 'resolved')}">
           <div class="kpi-head"><span class="kpi-label">Avg Resolution Time</span>${ICONS.kpiDone}</div>
-          <strong class="kpi-value">${escapeHtml(avgResolution)}</strong>
+          <strong class="kpi-value" data-kpi-key="avg-res">${escapeHtml(avgResolution)}</strong>
           <span class="kpi-micro">Target: under 12h · ${resolvedItems.length} resolved</span>
         </button>
       </section>
@@ -494,7 +541,9 @@ export function mountGrievanceModule(container, { announce }) {
                 </tr>
               </thead>
               <tbody>
-                ${hotspots.map((h) => `
+                ${hotspots.map((h) => {
+                  const isNewHotspot = newHotspotKeys.has(`${h.location}::${h.category}`);
+                  return `
                   <tr>
                     <td data-label="Location">${escapeHtml(h.location)}</td>
                     <td data-label="Category">${escapeHtml(h.category)}</td>
@@ -503,13 +552,14 @@ export function mountGrievanceModule(container, { announce }) {
                     <td data-label="Active">${h.activeCount}</td>
                     <td data-label="Max Priority"><span class="ticket-id">${h.maxPriorityScore}</span></td>
                     <td data-label="Severity">
-                      <span class="badge ${h.severity === 'High' ? 'badge-danger' : 'badge-warn'}">
+                      <span class="badge ${h.severity === 'High' ? 'badge-danger' : 'badge-warn'}${isNewHotspot ? ' is-badge-pulse-once' : ''}">
                         ${h.severity === 'High' ? ICONS.alert : ICONS.clock}
                         <span>${escapeHtml(h.severity)}</span>
                       </span>
                     </td>
                   </tr>
-                `).join('')}
+                `;
+                }).join('')}
               </tbody>
             </table>
           </div>
@@ -538,13 +588,13 @@ export function mountGrievanceModule(container, { announce }) {
         </div>
 
         ${filtered.length === 0 ? `
-          <div class="empty-state mt-2">
+          <div class="empty-state mt-2${listFadeClass}">
             ${ICONS.inbox}
             <p class="small-text">No tickets match the selected status or department filters.</p>
           </div>
         ` : `
-          <div class="queue-list mt-2">
-            ${filtered.map((t) => renderAdminQueueCard(t, nowMs)).join('')}
+          <div class="queue-list mt-2${listFadeClass}">
+            ${filtered.map((t) => renderAdminQueueCard(t, nowMs, newBreachIds)).join('')}
           </div>
         `}
       </section>
@@ -553,7 +603,7 @@ export function mountGrievanceModule(container, { announce }) {
     bindAdminEvents();
   }
 
-  function renderAdminQueueCard(t, nowMs) {
+  function renderAdminQueueCard(t, nowMs, newBreachIds) {
     const slaTimer =
       t.status === 'Resolved'
         ? `Resolved in ${formatHoursCompact(t.sla.elapsedHours)} (SLA ${t.sla.targetHours}h)`
@@ -561,8 +611,11 @@ export function mountGrievanceModule(container, { announce }) {
           ? `Breached by ${formatHoursCompact(t.sla.remainingHours)} (SLA ${t.sla.targetHours}h)`
           : `${formatHoursCompact(t.sla.remainingHours)} remaining (SLA ${t.sla.targetHours}h)`;
 
+    const wasUpdated = lastUpdatedTicketId === t.id;
+    const pulseBreach = newBreachIds.has(t.id);
+
     return `
-      <article class="queue-card ${getUrgencyBarClass(t)}" data-ticket-id="${escapeHtml(t.id)}">
+      <article class="queue-card ${getUrgencyBarClass(t)}${wasUpdated ? ' is-ticket-updated' : ''}" data-ticket-id="${escapeHtml(t.id)}">
         <div class="ticket-body">
           <div class="panel-row-between wrap-gap">
             <div>
@@ -572,8 +625,8 @@ export function mountGrievanceModule(container, { announce }) {
             </div>
             <div class="badge-group">
               ${renderPriorityBadge(t)}
-              ${renderStatusChip(t.status)}
-              ${renderSlaChip(t.sla)}
+              ${renderStatusChip(t.status, wasUpdated)}
+              ${renderSlaChip(t.sla, pulseBreach)}
             </div>
           </div>
 
@@ -629,6 +682,7 @@ export function mountGrievanceModule(container, { announce }) {
       btn.addEventListener('click', () => {
         const next = btn.getAttribute('data-student-kpi');
         studentKpiFilter = studentKpiFilter === next ? null : next;
+        justFiltered = true;
         announce(studentKpiFilter ? `Filtered tickets by ${next}.` : 'Cleared ticket filter.');
         render();
       });
@@ -638,6 +692,7 @@ export function mountGrievanceModule(container, { announce }) {
     if (clearBtn) {
       clearBtn.addEventListener('click', () => {
         studentKpiFilter = null;
+        justFiltered = true;
         announce('Cleared ticket filter.');
         render();
       });
@@ -726,9 +781,11 @@ export function mountGrievanceModule(container, { announce }) {
       const nextState = updateStateSlice('grievances', (list) => [newRecord, ...list]);
       const enrichedNew = enrichGrievance(newRecord, nextState.grievances, Date.now());
       lastTriageBanner = enrichedNew;
+      lastSubmittedTicketId = newRecord.id;
       draftInput = { title: '', location: '', description: '' };
       isSubmitting = false;
       announce(`Grievance ${newRecord.id} submitted and routed to ${newRecord.department}.`);
+      showToast(`Ticket ${newRecord.id} routed to ${newRecord.department}.`);
       render();
     });
   }
@@ -738,11 +795,8 @@ export function mountGrievanceModule(container, { announce }) {
       btn.addEventListener('click', () => {
         const next = btn.getAttribute('data-admin-kpi');
         adminKpiFilter = adminKpiFilter === next ? null : next;
-        if (adminKpiFilter) {
-          statusFilter = adminKpiFilter;
-        } else {
-          statusFilter = 'active';
-        }
+        statusFilter = adminKpiFilter || 'active';
+        justFiltered = true;
         announce(adminKpiFilter ? `Filtered queue to ${adminKpiFilter}.` : 'Cleared KPI filter.');
         render();
       });
@@ -757,12 +811,14 @@ export function mountGrievanceModule(container, { announce }) {
         adminKpiFilter = ['active', 'breached', 'hotspots', 'resolved'].includes(statusFilter)
           ? statusFilter
           : null;
+        justFiltered = true;
         render();
       });
     }
     if (deptSel) {
       deptSel.addEventListener('change', (e) => {
         departmentFilter = e.target.value;
+        justFiltered = true;
         render();
       });
     }
@@ -784,7 +840,9 @@ export function mountGrievanceModule(container, { announce }) {
         });
 
         if (updatedOk) {
+          lastUpdatedTicketId = id;
           announce(`Ticket ${id} updated to ${nextStatus}.`);
+          showToast(`Ticket ${id} marked ${nextStatus}.`);
           render();
         }
       });

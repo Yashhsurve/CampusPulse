@@ -1,6 +1,7 @@
 import { loadState } from '../../../shared/storage.js';
 import { getRole, ROLES } from '../../../shared/role.js';
 import { callSharedAi } from '../../../shared/ai-client.js';
+import { animateKpiCounts } from '../../../shared/ui-motion.js';
 import { escapeHtml } from '../../../shared/utils.js';
 import {
   computeCampusHealthScore,
@@ -55,12 +56,12 @@ function renderTrendSvg(series) {
 
       return `
         <g>
-          <rect x="${openX.toFixed(1)}" y="${openY}" width="${barW}" height="${openH}" rx="2" fill="#141923">
+          <rect class="chart-bar-v" x="${openX.toFixed(1)}" y="${openY}" width="${barW}" height="${openH}" rx="2" fill="#141923">
             <title>${escapeHtml(d.date)}: ${d.opened} opened</title>
           </rect>
           <text x="${(openX + barW / 2).toFixed(1)}" y="${Math.max(12, openY - 5)}" text-anchor="middle" font-size="11" font-weight="700" fill="#141923">${d.opened}</text>
 
-          <rect x="${resX.toFixed(1)}" y="${resY}" width="${barW}" height="${resH}" rx="2" fill="#047857">
+          <rect class="chart-bar-v" x="${resX.toFixed(1)}" y="${resY}" width="${barW}" height="${resH}" rx="2" fill="#047857">
             <title>${escapeHtml(d.date)}: ${d.resolved} resolved</title>
           </rect>
           <text x="${(resX + barW / 2).toFixed(1)}" y="${Math.max(12, resY - 5)}" text-anchor="middle" font-size="11" font-weight="700" fill="#047857">${d.resolved}</text>
@@ -82,8 +83,8 @@ function renderTrendSvg(series) {
     </svg>
     <div class="ticket-meta mt-1">
       <span><strong>Legend:</strong></span>
-      <span style="color:#141923;">Dark Ink = Opened</span>
-      <span style="color:#047857;">Forest = Resolved</span>
+      <span class="legend-ink">Dark Ink = Opened</span>
+      <span class="legend-forest">Forest = Resolved</span>
     </div>
   `;
 }
@@ -111,10 +112,10 @@ function renderCategorySvg(categories) {
       return `
         <g>
           <text x="${padLeft - 8}" y="${y + 17}" text-anchor="end" font-size="11" font-weight="600" fill="#141923">${escapeHtml(c.category)}</text>
-          <rect x="${padLeft}" y="${y + 5}" width="${totalW}" height="16" rx="2" fill="#E5E2DC">
+          <rect class="chart-bar-h" x="${padLeft}" y="${y + 5}" width="${totalW}" height="16" rx="2" fill="#E5E2DC">
             <title>${escapeHtml(c.category)}: ${c.total} total</title>
           </rect>
-          <rect x="${padLeft}" y="${y + 5}" width="${activeW}" height="16" rx="2" fill="#B91C1C">
+          <rect class="chart-bar-h" x="${padLeft}" y="${y + 5}" width="${activeW}" height="16" rx="2" fill="#B91C1C">
             <title>${escapeHtml(c.category)}: ${c.active} active</title>
           </rect>
           <text x="${padLeft + totalW + 8}" y="${y + 17}" font-size="11" font-weight="700" fill="#141923">${c.active} / ${c.total}</text>
@@ -130,8 +131,8 @@ function renderCategorySvg(categories) {
     </svg>
     <div class="ticket-meta mt-1">
       <span><strong>Legend:</strong></span>
-      <span style="color:#B91C1C;">Crimson = Active Backlog</span>
-      <span style="color:#4B5563;">Stone = Total Tickets (Active / Total)</span>
+      <span class="legend-crimson">Crimson = Active Backlog</span>
+      <span class="legend-muted">Stone = Total Tickets (Active / Total)</span>
     </div>
   `;
 }
@@ -141,6 +142,7 @@ export function mountAnalyticsModule(container, { announce }) {
   let showCategoryTable = true;
   let executiveSummary = '';
   let loadingSummary = false;
+  let hasAnimatedBars = false;
 
   function render() {
     const state = loadState();
@@ -150,6 +152,7 @@ export function mountAnalyticsModule(container, { announce }) {
     const health = computeCampusHealthScore(state.grievances, nowMs);
     const trend = buildDailyTrendSeries(state.grievances, nowMs, 7);
     const categories = buildCategoryBreakdown(state.grievances, nowMs);
+    container.classList.toggle('animate-bars-once', !hasAnimatedBars);
 
     container.innerHTML = `
       <header class="module-header">
@@ -325,6 +328,8 @@ export function mountAnalyticsModule(container, { announce }) {
       </div>
     `;
 
+    hasAnimatedBars = true;
+    animateKpiCounts(container, 'analytics');
     bindEvents(health, categories);
   }
 

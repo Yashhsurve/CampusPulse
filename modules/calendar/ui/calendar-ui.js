@@ -1,5 +1,6 @@
 import { loadState, saveState, updateStateSlice } from '../../../shared/storage.js';
 import { appEventBus } from '../../../shared/event-bus.js';
+import { animateKpiCounts, showToast } from '../../../shared/ui-motion.js';
 import { escapeHtml, generateId, toIsoDate } from '../../../shared/utils.js';
 import {
   validateCalendarEventInput,
@@ -23,6 +24,7 @@ export function mountCalendarModule(container, { announce }) {
   let editingId = null;
   let formError = '';
   let publishBanner = '';
+  let hasAnimatedBars = false;
 
   function render() {
     const state = loadState();
@@ -32,6 +34,7 @@ export function mountCalendarModule(container, { announce }) {
     const dailyScores = computeDailyWorkloadScores(events, todayIso, 21);
     const crunchWindows = detectCrunchWeeks(dailyScores, crunchThreshold);
     const publishedCount = (state.publishedCalendarEvents || []).length;
+    container.classList.toggle('animate-bars-once', !hasAnimatedBars);
 
     const editingEvent = editingId ? events.find((e) => e.id === editingId) : null;
     const examCount = events.filter((e) => e.type === 'exam').length;
@@ -238,7 +241,9 @@ export function mountCalendarModule(container, { announce }) {
                     ` : ''}
                   </div>
                   <div class="sla-burndown" role="img" aria-label="Workload ${day.rolling7DayScore} points (${stateLabel})">
-                    <div class="sla-burndown-fill ${barClass}" style="width: ${fillPct}%"></div>
+                    <svg class="burndown-svg" viewBox="0 0 100 3" preserveAspectRatio="none" aria-hidden="true">
+                      <rect class="sla-burndown-fill ${barClass}" x="0" y="0" width="${fillPct}" height="3" />
+                    </svg>
                   </div>
                 </article>
               `;
@@ -248,6 +253,8 @@ export function mountCalendarModule(container, { announce }) {
       </div>
     `;
 
+    hasAnimatedBars = true;
+    animateKpiCounts(container, 'calendar');
     bindEvents(events, todayIso);
   }
 
@@ -275,6 +282,7 @@ export function mountCalendarModule(container, { announce }) {
         appEventBus.publish('calendar:published', { events: toPublish });
         publishBanner = `Published ${toPublish.length} calendar events to Student Study Planners.`;
         announce(publishBanner);
+        showToast(publishBanner);
         render();
       });
     }
@@ -356,12 +364,14 @@ export function mountCalendarModule(container, { announce }) {
           );
           editingId = null;
           announce(`Updated ${check.value.subjectCode} event.`);
+          showToast(`Updated ${check.value.subjectCode} event.`);
         } else {
           updateStateSlice('academicCalendar', (list) => [
             ...(list || []),
             { id: generateId('CAL'), ...check.value }
           ]);
           announce(`Added ${check.value.subjectCode} ${check.value.type} on ${check.value.date}.`);
+          showToast(`Added ${check.value.subjectCode} ${check.value.type}.`);
         }
         render();
       });

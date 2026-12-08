@@ -32,10 +32,11 @@
               <span class="brand-subtitle">Operations Suite</span>
             </div>
           </div>
-          <span id="admin-mode-badge" class="admin-mode-badge" hidden>ADMIN MODE</span>
+          <span id="admin-mode-badge" class="admin-mode-badge" aria-hidden="true">ADMIN MODE</span>
         </div>
 
         <div class="role-switch" role="group" aria-label="Switch user role">
+          <span class="role-indicator" aria-hidden="true"></span>
           <button type="button" id="role-student-btn" class="role-btn" aria-pressed="true">Student</button>
           <button type="button" id="role-admin-btn" class="role-btn" aria-pressed="false">Admin</button>
         </div>
@@ -200,6 +201,8 @@
       </footer>
     </div>
   </div>
+
+  <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
 
   <script type="module" src="./app.js"></script>
 </body>

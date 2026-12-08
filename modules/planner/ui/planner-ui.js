@@ -1,6 +1,7 @@
 import { loadState, updateStateSlice } from '../../../shared/storage.js';
 import { appEventBus } from '../../../shared/event-bus.js';
 import { callSharedAi } from '../../../shared/ai-client.js';
+import { animateKpiCounts, showToast } from '../../../shared/ui-motion.js';
 import { escapeHtml, generateId, toIsoDate } from '../../../shared/utils.js';
 import {
   validateSubjectInput,
@@ -23,6 +24,8 @@ export function mountPlannerModule(container, { announce }) {
   let formError = '';
   let aiTip = '';
   let loadingTip = false;
+  let prevSignatures = null;
+  let shouldHighlightChanges = false;
 
   function syncPublishedIfNeeded(publishedEvents) {
     const state = loadState();
@@ -53,6 +56,21 @@ export function mountPlannerModule(container, { announce }) {
 
     const nextExam = [...planner.subjects].sort((a, b) => a.examDate.localeCompare(b.examDate))[0];
     const missedCount = (planner.missedDates || []).length;
+
+    const currentSignatures = new Map(
+      plan.days.map((d) => [
+        d.date,
+        `${d.isMissed ? 'M' : 'A'}:${d.totalAllocatedHours}:${d.blocks.map((b) => `${b.code}=${b.hours}`).join(',')}`
+      ])
+    );
+    const changedDates = new Set();
+    if (shouldHighlightChanges && prevSignatures) {
+      for (const [date, sig] of currentSignatures.entries()) {
+        if (prevSignatures.get(date) !== sig) changedDates.add(date);
+      }
+    }
+    prevSignatures = currentSignatures;
+    shouldHighlightChanges = false;
 
     container.innerHTML = `
       <header class="module-header">
@@ -217,7 +235,7 @@ export function mountPlannerModule(container, { announce }) {
 
           <div class="queue-list mt-2">
             ${plan.days.map((day) => `
-              <article class="ticket-card ${day.isMissed ? 'urgency-bar-critical' : day.blocks.length > 0 ? 'urgency-bar-high' : 'urgency-bar-resolved'}">
+              <article class="ticket-card ${day.isMissed ? 'urgency-bar-critical' : day.blocks.length > 0 ? 'urgency-bar-high' : 'urgency-bar-resolved'}${changedDates.has(day.date) ? ' is-plan-updated' : ''}">
                 <div class="ticket-body">
                   <div class="panel-row-between wrap-gap">
                     <div class="badge-group">
@@ -252,6 +270,7 @@ export function mountPlannerModule(container, { announce }) {
       </div>
     `;
 
+    animateKpiCounts(container, 'planner');
     bindEvents();
   }
 
@@ -260,8 +279,10 @@ export function mountPlannerModule(container, { announce }) {
     if (hoursInput) {
       hoursInput.addEventListener('change', () => {
         const val = Math.min(14, Math.max(1, Number(hoursInput.value) || 4));
+        shouldHighlightChanges = true;
         updateStateSlice('planner', (p) => ({ ...p, dailyHours: val }));
         announce(`Daily study capacity updated to ${val} hours.`);
+        showToast(`Daily study capacity set to ${val}h.`);
         render();
       });
     }
@@ -287,11 +308,13 @@ export function mountPlannerModule(container, { announce }) {
     container.querySelectorAll('[data-log-id]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const id = btn.getAttribute('data-log-id');
+        shouldHighlightChanges = true;
         updateStateSlice('planner', (p) => ({
           ...p,
           subjects: logSubjectProgress(p.subjects, id, 1)
         }));
         announce('Logged 1 completed study hour.');
+        showToast('Logged 1 study hour.');
         render();
       });
     });
@@ -299,6 +322,7 @@ export function mountPlannerModule(container, { announce }) {
     container.querySelectorAll('[data-del-id]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const id = btn.getAttribute('data-del-id');
+        shouldHighlightChanges = true;
         updateStateSlice('planner', (p) => ({
           ...p,
           subjects: p.subjects.filter((s) => s.id !== id)
@@ -311,11 +335,13 @@ export function mountPlannerModule(container, { announce }) {
     container.querySelectorAll('[data-miss-date]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const date = btn.getAttribute('data-miss-date');
+        shouldHighlightChanges = true;
         updateStateSlice('planner', (p) => ({
           ...p,
           missedDates: toggleMissedDate(p.missedDates || [], date)
         }));
         announce(`Updated schedule around ${date}.`);
+        showToast(`Schedule re-planned around ${date}.`);
         render();
       });
     });
@@ -340,11 +366,13 @@ export function mountPlannerModule(container, { announce }) {
           return;
         }
         formError = '';
+        shouldHighlightChanges = true;
         updateStateSlice('planner', (p) => ({
           ...p,
           subjects: [...p.subjects, { id: generateId('SUB'), ...check.value }]
         }));
         announce(`Added ${check.value.code} to study planner.`);
+        showToast(`Added ${check.value.code} to study planner.`);
         render();
       });
     }

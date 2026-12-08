@@ -1,5 +1,6 @@
 import { loadState } from '../../../shared/storage.js';
 import { callSharedAi } from '../../../shared/ai-client.js';
+import { animateKpiCounts, showToast } from '../../../shared/ui-motion.js';
 import { escapeHtml } from '../../../shared/utils.js';
 import {
   computeCohortSummary,
@@ -27,9 +28,11 @@ function renderDistributionBar(stat) {
     <div class="dist-cell">
       <div class="dist-bar" role="img"
         aria-label="${escapeHtml(stat.subjectCode)} distribution: ${stat.distribution.highCount} high (>=85%), ${stat.distribution.midCount} mid, ${stat.distribution.lowCount} below threshold">
-        <span class="dist-seg dist-high" style="width:${highPct}%"></span>
-        <span class="dist-seg dist-mid" style="width:${midPct}%"></span>
-        <span class="dist-seg dist-low" style="width:${lowPct}%"></span>
+        <svg class="dist-svg" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true">
+          <rect class="dist-seg dist-high" x="0" y="0" width="${highPct}" height="8" />
+          <rect class="dist-seg dist-mid" x="${highPct}" y="0" width="${midPct}" height="8" />
+          <rect class="dist-seg dist-low" x="${highPct + midPct}" y="0" width="${lowPct}" height="8" />
+        </svg>
       </div>
       <div class="dist-text">
         <span>85%+: ${stat.distribution.highCount}</span>
@@ -46,6 +49,7 @@ export function mountAttendanceOverviewModule(container, { announce }) {
   let sortBy = 'percent_asc';
   let draftPreview = null;
   let draftingKey = '';
+  let hasAnimatedBars = false;
 
   function render() {
     const state = loadState();
@@ -58,6 +62,7 @@ export function mountAttendanceOverviewModule(container, { announce }) {
     });
 
     const lowest = summary.lowestSubject;
+    container.classList.toggle('animate-bars-once', !hasAnimatedBars);
 
     container.innerHTML = `
       <header class="module-header">
@@ -220,6 +225,8 @@ export function mountAttendanceOverviewModule(container, { announce }) {
       </section>
     `;
 
+    hasAnimatedBars = true;
+    animateKpiCounts(container, 'admin-attendance');
     bindEvents(atRiskRows);
   }
 
@@ -263,6 +270,7 @@ export function mountAttendanceOverviewModule(container, { announce }) {
         document.body.removeChild(link);
         URL.revokeObjectURL(url);
         announce(`Exported ${atRiskRows.length} at-risk records as CSV.`);
+        showToast(`Exported ${atRiskRows.length} at-risk CSV records.`);
       });
     }
 

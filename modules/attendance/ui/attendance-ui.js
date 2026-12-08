@@ -1,4 +1,5 @@
 import { loadState, updateStateSlice } from '../../../shared/storage.js';
+import { animateKpiCounts, showToast } from '../../../shared/ui-motion.js';
 import { escapeHtml, generateId } from '../../../shared/utils.js';
 import {
   validateAttendanceInput,
@@ -142,6 +143,7 @@ export function mountAttendanceModule(container, { announce }) {
       </div>
     `;
 
+    animateKpiCounts(container, 'attendance');
     bindEvents();
   }
 
@@ -191,6 +193,7 @@ export function mountAttendanceModule(container, { announce }) {
           subjects: [...a.subjects, { id: generateId('ATT'), ...check.value }]
         }));
         announce(`Added ${check.value.code} to Attendance Guard.`);
+        showToast(`Added ${check.value.code} to Attendance Guard.`);
         render();
       });
     }
